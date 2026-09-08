@@ -1,0 +1,1 @@
+package com.familygrowth.daily.mapper;import com.baomidou.mybatisplus.core.mapper.BaseMapper;import com.familygrowth.daily.entity.ChildDailyTask;public interface ChildDailyTaskMapper extends BaseMapper<ChildDailyTask>{}

@@ -1,0 +1,1 @@
+package com.familygrowth.member.dto;import com.familygrowth.member.enums.*;import jakarta.validation.constraints.*;public record ChildMemberUpdateRequest(@NotNull RelationType relationType,@NotNull ChildMemberRole memberRole,@Size(max=64)String displayName,Boolean isPrimary){}

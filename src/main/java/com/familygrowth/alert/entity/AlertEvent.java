@@ -1,0 +1,3 @@
+package com.familygrowth.alert.entity;
+import com.baomidou.mybatisplus.annotation.TableName;import com.familygrowth.alert.enums.*;import com.familygrowth.common.entity.BaseEntity;import lombok.*;import java.time.LocalDateTime;
+@Data @EqualsAndHashCode(callSuper=true) @TableName("alert_event") public class AlertEvent extends BaseEntity {private Long childId;private Long alertRuleId;private AlertType alertType;private SourceType sourceType;private Long sourceId;private AlertLevel alertLevel;private String title;private String content;private LocalDateTime scheduledAt;private LocalDateTime triggeredAt;private LocalDateTime acknowledgedAt;private AlertEventStatus eventStatus;private String dedupKey;}

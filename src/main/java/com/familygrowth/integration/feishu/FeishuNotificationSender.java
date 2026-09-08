@@ -1,0 +1,3 @@
+package com.familygrowth.integration.feishu;
+import com.familygrowth.alert.entity.AlertEvent;import com.familygrowth.alert.notification.NotificationSender;import lombok.RequiredArgsConstructor;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;import org.springframework.stereotype.Component;
+@Component @RequiredArgsConstructor @ConditionalOnProperty(prefix="children-assistantor.feishu",name="enabled",havingValue="true") public class FeishuNotificationSender implements NotificationSender {private final FeishuClient client;public String channel(){return "feishu";}public void send(AlertEvent e){client.sendAlert(e);}}

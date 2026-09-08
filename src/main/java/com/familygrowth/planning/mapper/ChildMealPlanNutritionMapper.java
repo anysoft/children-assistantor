@@ -1,0 +1,1 @@
+package com.familygrowth.planning.mapper;import com.baomidou.mybatisplus.core.mapper.BaseMapper;import com.familygrowth.planning.entity.ChildMealPlanNutrition;public interface ChildMealPlanNutritionMapper extends BaseMapper<ChildMealPlanNutrition>{}

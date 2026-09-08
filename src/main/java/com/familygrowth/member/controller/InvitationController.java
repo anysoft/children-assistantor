@@ -1,0 +1,8 @@
+package com.familygrowth.member.controller;import com.familygrowth.common.api.ApiResponse;import com.familygrowth.member.dto.InvitationCreateRequest;import com.familygrowth.member.service.InvitationService;import com.familygrowth.member.vo.InvitationView;import io.swagger.v3.oas.annotations.*;import io.swagger.v3.oas.annotations.tags.Tag;import jakarta.validation.Valid;import lombok.RequiredArgsConstructor;import org.springframework.web.bind.annotation.*;
+@Tag(name="Member Invitations")@RestController@RequiredArgsConstructor public class InvitationController {private final InvitationService service;
+ @Operation(summary="创建成员邀请")@PostMapping("/api/v1/children/{childId}/members/invitations")public ApiResponse<InvitationView> create(@PathVariable long childId,@Valid @RequestBody InvitationCreateRequest r){return ApiResponse.success(service.create(childId,r));}
+ @Operation(summary="查看邀请")@GetMapping("/api/v1/member-invitations/{token}")public ApiResponse<InvitationView> get(@PathVariable String token){return ApiResponse.success(service.get(token));}
+ @Operation(summary="接受邀请")@PostMapping("/api/v1/member-invitations/{token}/accept")public ApiResponse<InvitationView> accept(@PathVariable String token){return ApiResponse.success(service.accept(token));}
+ @Operation(summary="拒绝邀请")@PostMapping("/api/v1/member-invitations/{token}/reject")public ApiResponse<InvitationView> reject(@PathVariable String token){return ApiResponse.success(service.reject(token));}
+ @Operation(summary="取消邀请")@PostMapping("/api/v1/member-invitations/{token}/cancel")public ApiResponse<InvitationView> cancel(@PathVariable String token){return ApiResponse.success(service.cancel(token));}
+}

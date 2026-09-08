@@ -1,0 +1,1 @@
+package com.familygrowth.alert.mapper;import com.baomidou.mybatisplus.core.mapper.BaseMapper;import com.familygrowth.alert.entity.AlertRule;public interface AlertRuleMapper extends BaseMapper<AlertRule>{}

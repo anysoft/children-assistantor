@@ -1,0 +1,2 @@
+package com.familygrowth.alert.notification;import com.familygrowth.alert.entity.AlertEvent;import lombok.extern.slf4j.Slf4j;import org.springframework.stereotype.Component;
+@Slf4j @Component public class LoggingNotificationSender implements NotificationSender {public String channel(){return "logging";}public void send(AlertEvent e){log.info("alert notification channel={} alertEventId={} childId={} alertType={} level={} title={}",channel(),e.getId(),e.getChildId(),e.getAlertType(),e.getAlertLevel(),e.getTitle());}}

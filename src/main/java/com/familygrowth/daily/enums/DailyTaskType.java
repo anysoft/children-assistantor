@@ -1,0 +1,1 @@
+package com.familygrowth.daily.enums; public enum DailyTaskType { MEAL,MILK,WATER,FRUIT,VEGETABLE,EGG,OUTDOOR,EXERCISE,SLEEP,SUPPLEMENT,COURSE,PICKUP,SCREEN,CUSTOM }

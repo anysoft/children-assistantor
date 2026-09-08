@@ -1,0 +1,35 @@
+import{createRouter,createWebHistory}from'vue-router';import{useAuthStore}from'@/stores/auth';
+const routes=[
+ {path:'/login',component:()=>import('@/views/LoginView.vue'),meta:{public:true}},
+ {path:'/invite/:token',component:()=>import('@/views/InvitationView.vue'),meta:{public:true}},
+ {path:'/app',component:()=>import('@/layouts/FamilyLayout.vue'),children:[
+  {path:'',name:'dashboard',component:()=>import('@/views/DashboardView.vue')},
+  {path:'children/:childId/profile',name:'profile',component:()=>import('@/views/ChildProfileView.vue')},
+  {path:'children/:childId/growth',name:'growth',component:()=>import('@/views/GrowthView.vue')},
+  {path:'children/:childId/daily',name:'daily',component:()=>import('@/views/DailyView.vue')},
+  {path:'children/:childId/daily-settings',name:'daily-settings',component:()=>import('@/views/DailySettingsView.vue')},
+  {path:'children/:childId/nutrition',name:'nutrition',component:()=>import('@/views/NutritionView.vue')},
+  {path:'children/:childId/recipes',name:'recipes',component:()=>import('@/views/RecipeView.vue')},
+  {path:'children/:childId/allergies',name:'allergies',component:()=>import('@/views/AllergyPlanView.vue')},
+  {path:'children/:childId/meal-plan',name:'meal-plan',component:()=>import('@/views/AllergyPlanView.vue')},
+  {path:'children/:childId/timeline',name:'timeline',component:()=>import('@/views/TimelineView.vue')},
+  {path:'children/:childId/courses',name:'courses',component:()=>import('@/views/CourseView.vue')},
+  {path:'children/:childId/pickup',name:'pickup',component:()=>import('@/views/PickupView.vue')},
+  {path:'children/:childId/alerts',name:'alerts',component:()=>import('@/views/AlertView.vue')},
+  {path:'children/:childId/members',name:'members',component:()=>import('@/views/MemberView.vue')}]},
+ {path:'/admin',component:()=>import('@/layouts/AdminLayout.vue'),meta:{admin:true},children:[
+  {path:'',component:()=>import('@/views/admin/AdminDashboardView.vue')},
+  {path:'users',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'users'}},
+  {path:'children',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'children'}},
+  {path:'members',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'child-members'}},
+  {path:'growth-records',component:()=>import('@/views/admin/AdminGrowthRecordsView.vue')},
+  {path:'daily-records',component:()=>import('@/views/admin/AdminDailyRecordsView.vue')},
+  {path:'nutrition',component:()=>import('@/views/admin/AdminNutritionView.vue')},
+  {path:'planning',component:()=>import('@/views/admin/AdminPlanningView.vue')},
+  {path:'roles',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'roles'}},
+  {path:'permissions',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'permissions'}},
+  {path:'login-logs',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'login-logs'}},
+  {path:'audit',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'audit-logs'}},
+  {path:'system',component:()=>import('@/views/admin/AdminResourceView.vue'),props:{resource:'system-info'}}]},
+ {path:'/:pathMatch(.*)*',redirect:'/app'}];
+const router=createRouter({history:createWebHistory(),routes});router.beforeEach(async to=>{const auth=useAuthStore();if(!to.meta.public&&!auth.loggedIn)return{path:'/login',query:{redirect:to.fullPath}};if(auth.loggedIn&&!auth.user)await auth.load().catch(()=>undefined);if(to.matched.some(r=>r.meta.admin)&&!auth.isAdmin)return'/app';return true});export default router

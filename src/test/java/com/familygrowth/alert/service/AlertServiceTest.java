@@ -1,0 +1,8 @@
+package com.familygrowth.alert.service;
+import com.familygrowth.daily.service.TimelineService;
+import com.familygrowth.alert.entity.AlertEvent;import com.familygrowth.alert.enums.*;import com.familygrowth.alert.mapper.AlertEventMapper;import com.familygrowth.alert.notification.NotificationSender;import com.familygrowth.member.mapper.ChildMemberMapper;import com.familygrowth.member.service.ChildPermissionService;import com.familygrowth.system.audit.service.AuditService;import org.junit.jupiter.api.*;import org.mockito.*;import org.springframework.dao.DuplicateKeyException;import java.time.LocalDateTime;import java.util.List;import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;
+class AlertServiceTest {@Mock AlertEventMapper mapper;@Mock NotificationSender sender;@Mock ChildMemberMapper members;@Mock ChildPermissionService permissions;@Mock AuditService audit;@Mock TimelineService timeline;AlertService service;@BeforeEach void init(){MockitoAnnotations.openMocks(this);service=new AlertService(mapper,List.of(sender),members,permissions,audit,timeline);}
+ private AlertEvent event(){AlertEvent e=new AlertEvent();e.setDedupKey("pickup:1:2026-09-07:PICKUP_OVERDUE");e.setScheduledAt(LocalDateTime.now());e.setAlertType(AlertType.PICKUP_OVERDUE);return e;}
+ @Test void createsAndNotifies(){AlertEvent e=event();assertThat(service.createAndNotify(e)).isTrue();verify(sender).send(e);assertThat(e.getEventStatus()).isEqualTo(AlertEventStatus.TRIGGERED);}
+ @Test void duplicateDoesNotNotify(){AlertEvent e=event();doThrow(new DuplicateKeyException("dedup")).when(mapper).insert(e);assertThat(service.createAndNotify(e)).isFalse();verifyNoInteractions(sender);}
+}

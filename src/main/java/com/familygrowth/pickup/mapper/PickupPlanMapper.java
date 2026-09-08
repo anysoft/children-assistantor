@@ -1,0 +1,1 @@
+package com.familygrowth.pickup.mapper; import com.baomidou.mybatisplus.core.mapper.BaseMapper; import com.familygrowth.pickup.entity.PickupPlan; public interface PickupPlanMapper extends BaseMapper<PickupPlan> {}

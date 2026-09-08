@@ -1,0 +1,1 @@
+package com.familygrowth.daily.dto;import com.familygrowth.daily.enums.DailyTaskStatus;import jakarta.validation.constraints.*;import java.math.BigDecimal;public record DailyTaskStatusRequest(@NotNull DailyTaskStatus status,@DecimalMin("0")BigDecimal completedValue){}

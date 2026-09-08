@@ -1,0 +1,3 @@
+package com.familygrowth.member.entity;
+import com.baomidou.mybatisplus.annotation.*;import com.familygrowth.member.enums.*;import lombok.Data;import java.time.LocalDateTime;
+@Data @TableName("child_member_invitation") public class ChildMemberInvitation {@TableId(type=IdType.ASSIGN_ID)private Long id;private Long childId;private Long inviterUserId;private Long inviteeUserId;private String invitePhone;private String inviteEmail;private RelationType relationType;private ChildMemberRole memberRole;private String inviteTokenHash;private LocalDateTime expiresAt;private LocalDateTime acceptedAt;private InvitationStatus inviteStatus;private LocalDateTime createdAt;private LocalDateTime updatedAt;}

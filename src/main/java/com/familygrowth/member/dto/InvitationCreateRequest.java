@@ -1,0 +1,1 @@
+package com.familygrowth.member.dto;import com.familygrowth.member.enums.*;import jakarta.validation.constraints.*;public record InvitationCreateRequest(@NotNull RelationType relationType,@NotNull ChildMemberRole memberRole,@NotBlank @Size(max=128)String invitee,@Min(1)@Max(168)Integer expiresInHours){}

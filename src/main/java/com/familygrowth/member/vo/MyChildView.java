@@ -1,0 +1,2 @@
+package com.familygrowth.member.vo;import com.familygrowth.children.entity.Child;import com.familygrowth.member.entity.ChildMember;import com.familygrowth.member.enums.*;
+public record MyChildView(Long childId,String name,String nickname,String avatarUrl,RelationType relationType,ChildMemberRole memberRole){public static MyChildView of(Child c,ChildMember m){return new MyChildView(c.getId(),c.getName(),c.getNickname(),c.getAvatarUrl(),m.getRelationType(),m.getMemberRole());}}

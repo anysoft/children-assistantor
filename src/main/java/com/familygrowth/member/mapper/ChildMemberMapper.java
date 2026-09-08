@@ -1,0 +1,1 @@
+package com.familygrowth.member.mapper;import com.baomidou.mybatisplus.core.mapper.BaseMapper;import com.familygrowth.member.entity.ChildMember;public interface ChildMemberMapper extends BaseMapper<ChildMember>{}

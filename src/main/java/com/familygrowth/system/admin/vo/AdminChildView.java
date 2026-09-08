@@ -1,0 +1,1 @@
+package com.familygrowth.system.admin.vo;import com.familygrowth.children.entity.Child;import java.time.*;public record AdminChildView(Long id,String name,LocalDate birthday,String status,long memberCount,LocalDateTime createdAt){}

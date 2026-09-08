@@ -1,0 +1,1 @@
+package com.familygrowth.common.config;import org.springframework.context.annotation.*;import java.time.Clock;@Configuration public class TimeConfig {@Bean Clock systemClock(){return Clock.systemUTC();}}

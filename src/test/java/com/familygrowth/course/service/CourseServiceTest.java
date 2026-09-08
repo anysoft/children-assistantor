@@ -1,0 +1,6 @@
+package com.familygrowth.course.service;
+import com.familygrowth.children.entity.Child;import com.familygrowth.children.service.ChildService;import com.familygrowth.course.dto.CourseRequest;import com.familygrowth.course.entity.Course;import com.familygrowth.course.enums.CourseType;import com.familygrowth.course.mapper.*;import com.familygrowth.member.service.ChildPermissionService;import com.familygrowth.system.audit.service.AuditService;import org.junit.jupiter.api.*;import org.mockito.*;import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;
+class CourseServiceTest {@Mock CourseMapper mapper;@Mock CourseScheduleMapper schedules;@Mock ChildService children;@Mock ChildPermissionService permissions;@Mock AuditService audit;@InjectMocks CourseService service;@BeforeEach void init(){MockitoAnnotations.openMocks(this);when(children.get(1L)).thenReturn(new Child());}
+ @Test void createsSchoolCourse(){Course c=service.create(1,new CourseRequest("语文",CourseType.SCHOOL,null,null,null,"ACTIVE"));assertThat(c.getCourseType()).isEqualTo(CourseType.SCHOOL);verify(mapper).insert(c);}
+ @Test void createsTrainingCourseWithSameModel(){Course c=service.create(1,new CourseRequest("钢琴",CourseType.TRAINING,null,null,null,"ACTIVE"));assertThat(c.getCourseType()).isEqualTo(CourseType.TRAINING);verify(mapper).insert(c);}
+}

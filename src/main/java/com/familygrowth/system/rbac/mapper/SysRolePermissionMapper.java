@@ -1,0 +1,1 @@
+package com.familygrowth.system.rbac.mapper;import com.baomidou.mybatisplus.core.mapper.BaseMapper;import com.familygrowth.system.rbac.entity.SysRolePermission;public interface SysRolePermissionMapper extends BaseMapper<SysRolePermission>{}

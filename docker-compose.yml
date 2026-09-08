@@ -1,0 +1,53 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: family_growth
+      MYSQL_USER: family_growth
+      MYSQL_PASSWORD: family_growth
+    ports: ["3306:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sqls/upgrade/V001__init_base.sql:/docker-entrypoint-initdb.d/001.sql:ro
+      - ./sqls/upgrade/V002__children.sql:/docker-entrypoint-initdb.d/002.sql:ro
+      - ./sqls/upgrade/V003__course_schedule.sql:/docker-entrypoint-initdb.d/003.sql:ro
+      - ./sqls/upgrade/V004__pickup_alert.sql:/docker-entrypoint-initdb.d/004.sql:ro
+      - ./sqls/upgrade/V005__user_auth.sql:/docker-entrypoint-initdb.d/005.sql:ro
+      - ./sqls/upgrade/V006__child_member.sql:/docker-entrypoint-initdb.d/006.sql:ro
+      - ./sqls/upgrade/V007__member_invitation.sql:/docker-entrypoint-initdb.d/007.sql:ro
+      - ./sqls/upgrade/V008__system_rbac.sql:/docker-entrypoint-initdb.d/008.sql:ro
+      - ./sqls/upgrade/V009__audit_log.sql:/docker-entrypoint-initdb.d/009.sql:ro
+      - ./sqls/upgrade/V010__daily_record.sql:/docker-entrypoint-initdb.d/010.sql:ro
+      - ./sqls/upgrade/V011__daily_task.sql:/docker-entrypoint-initdb.d/011.sql:ro
+      - ./sqls/upgrade/V012__child_timeline.sql:/docker-entrypoint-initdb.d/012.sql:ro
+      - ./sqls/upgrade/V013__growth.sql:/docker-entrypoint-initdb.d/013.sql:ro
+      - ./sqls/upgrade/V014__daily_collaboration.sql:/docker-entrypoint-initdb.d/014.sql:ro
+      - ./sqls/upgrade/V015__daily_observation_and_reminder.sql:/docker-entrypoint-initdb.d/015.sql:ro
+      - ./sqls/upgrade/V016__nutrition_core.sql:/docker-entrypoint-initdb.d/016.sql:ro
+      - ./sqls/upgrade/V017__allergy_meal_planning.sql:/docker-entrypoint-initdb.d/017.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  backend:
+    build: .
+    environment:
+      DB_HOST: mysql
+      DB_NAME: family_growth
+      DB_USERNAME: family_growth
+      DB_PASSWORD: family_growth
+      SPRING_PROFILES_ACTIVE: prod
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random bytes}
+    ports: ["8080:8080"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+  web:
+    build: ./web
+    ports: ["3000:80"]
+    depends_on:
+      - backend
+volumes:
+  mysql-data:

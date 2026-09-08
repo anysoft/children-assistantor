@@ -1,0 +1,3 @@
+package com.familygrowth.member.service;
+import com.familygrowth.member.entity.ChildMember;import com.familygrowth.member.enums.*;import com.familygrowth.member.mapper.ChildMemberMapper;import lombok.RequiredArgsConstructor;import org.springframework.stereotype.Service;import java.time.LocalDateTime;
+@Service @RequiredArgsConstructor public class ChildOwnershipService {private final ChildMemberMapper mapper;public ChildMember createOwner(long childId,long userId,String displayName){ChildMember m=new ChildMember();m.setChildId(childId);m.setUserId(userId);m.setRelationType(RelationType.OTHER);m.setMemberRole(ChildMemberRole.CHILD_OWNER);m.setDisplayName(displayName);m.setIsPrimary(true);m.setJoinedAt(LocalDateTime.now());m.setStatus("ACTIVE");mapper.insert(m);return m;}}
