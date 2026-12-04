@@ -7,6 +7,8 @@
 
 账号设置支持按业务分类搜索、逐项授权和全选，可配置指定儿童或整个账号。Agent 用 `/api/v1/agent/capabilities` 查询已选业务接口，调用时沿用签发账号的业务权限。有效密钥可随时改配或撤销。部署前须升级至 V043。详见 [Agent API 接入文档](docs/agent-api.md)。
 
+支持 Agent Skills 的客户端可安装[儿童关爱 Skill](skills/children-care-agent/SKILL.md)。配置系统地址和 API Key 后，即可用自然语言查询权限、读取记录及办理已授权的业务。[安装与连接](docs/agent-api.md#使用-agent-skill)
+
 ## Reports & Longitudinal Record Core V1（Phase 14B）
 
 V033 接入 15 类报告、不可变快照与历史修订、数据库异步任务、儿童时区计划、私有中文 PDF/HTML/JSON、报告通知和重要事件长期档案。家庭入口为儿童菜单“报告”，管理入口为 `/admin/reports`。部署前按顺序执行到 V033，或在新空库执行 `sqls/full_schema.sql`，不要在已有库重复执行全量脚本。

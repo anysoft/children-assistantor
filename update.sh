@@ -3,15 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 export LC_ALL=C
 
-# Required files for the release upgrading an existing V035 database.
-for filename in \
-  V036__recipe_labels.sql \
-  V037__allergen_charset.sql \
-  V038__agent_api_keys.sql \
-  V039__child_alert_route.sql \
-  V040__child_command_bot.sql \
-  V041__app_bot_alert_chat.sql \
-  V042__family_food.sql
+baseline=V041
+for filename in V042__family_food.sql V043__agent_business_grants.sql
 do
   if [ ! -s "sqls/upgrade/$filename" ]; then
     echo "Missing migration: $filename" >&2
@@ -32,8 +25,8 @@ is_applied() {
   esac
 }
 
-if ! is_applied V035; then
-  echo 'This updater requires an existing V035 database.' >&2
+if ! is_applied "$baseline"; then
+  echo "Migration $baseline must be recorded before upgrading." >&2
   exit 1
 fi
 
@@ -43,7 +36,7 @@ docker compose pull backend web
 for migration in sqls/upgrade/V[0-9][0-9][0-9]__*.sql; do
   filename=${migration##*/}
   version=${filename%%__*}
-  if [ "${version#V}" -le 35 ]; then continue; fi
+  if [ "${version#V}" -le "${baseline#V}" ]; then continue; fi
   if is_applied "$version"; then
     echo "$version already applied"
     continue

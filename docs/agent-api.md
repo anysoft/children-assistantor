@@ -2,6 +2,20 @@
 
 在账号设置 `/app/account` 的「API 授权」标签页创建密钥或点击已有密钥的「配置权限」。可搜索接口、逐项勾选、全选一个分类或全选当前范围可授权的操作。保存后，Agent 下次请求使用新配置，密钥字符串保持有效。
 
+## 使用 Agent Skill
+
+将仓库的 `skills/children-care-agent` 整个目录复制到客户端的 Skills 目录。以 Codex 的用户级 Skills 目录为例，在仓库根目录运行以下命令。运行环境需要 Python 3.8 或以上版本。
+
+```sh
+mkdir -p ~/.agents/skills
+cp -R skills/children-care-agent ~/.agents/skills/
+python3 ~/.agents/skills/children-care-agent/scripts/care.py configure
+```
+
+在本地终端输入系统根地址和 API Key。脚本会隐藏密钥输入，验证连接后保存到当前用户的配置文件，并显示儿童范围及权限分类。托管 Agent 也可以直接注入 `CHILDREN_API_BASE_URL` 和 `CHILDREN_API_KEY` 两个环境变量。远程地址使用 HTTPS，Compose 本机入口通常是 `http://localhost:3000`。
+
+在能加载该 Skill 的 Agent 中说「用 $children-care-agent 看看我授权了哪些操作」或「查看小雨今天的每日记录」。Agent 会根据实时授权选择接口。自行部署反向代理时，将 `/api/` 和精确路径 `/v3/api-docs` 转发到同一后端，后者提供参数与数据模型。可用 `discover --all` 在终端核对勾选项。[Skill 使用说明](../skills/children-care-agent/SKILL.md)
+
 ## 部署
 
 已有数据库按版本顺序执行缺失迁移，直到 `sqls/upgrade/V043__agent_business_grants.sql`，再更新前后端。V043 扩大授权清单的存储容量，已有密钥保留原儿童和操作范围。新空库可使用 `sqls/full_schema.sql` 或 Compose 初始化链。
