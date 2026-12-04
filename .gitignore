@@ -4,8 +4,10 @@ target/
 .DS_Store
 .env
 logs/
+data/private-health/
 web/node_modules/
 web/dist/
 
 web/test-results/
+web/test-results-activity-recheck/
 web/playwright-report/

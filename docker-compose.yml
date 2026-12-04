@@ -26,6 +26,22 @@ services:
       - ./sqls/upgrade/V015__daily_observation_and_reminder.sql:/docker-entrypoint-initdb.d/015.sql:ro
       - ./sqls/upgrade/V016__nutrition_core.sql:/docker-entrypoint-initdb.d/016.sql:ro
       - ./sqls/upgrade/V017__allergy_meal_planning.sql:/docker-entrypoint-initdb.d/017.sql:ro
+      - ./sqls/upgrade/V018__secure_feishu_binding.sql:/docker-entrypoint-initdb.d/018.sql:ro
+      - ./sqls/upgrade/V019__sleep_core.sql:/docker-entrypoint-initdb.d/019.sql:ro
+      - ./sqls/upgrade/V020__activity_core.sql:/docker-entrypoint-initdb.d/020.sql:ro
+      - ./sqls/upgrade/V021__health_event_core.sql:/docker-entrypoint-initdb.d/021.sql:ro
+      - ./sqls/upgrade/V022__medical_visit.sql:/docker-entrypoint-initdb.d/022.sql:ro
+      - ./sqls/upgrade/V023__vaccination_core.sql:/docker-entrypoint-initdb.d/023.sql:ro
+      - ./sqls/upgrade/V024__vision_exam.sql:/docker-entrypoint-initdb.d/024.sql:ro
+      - ./sqls/upgrade/V025__vision_measurements.sql:/docker-entrypoint-initdb.d/025.sql:ro
+      - ./sqls/upgrade/V026__dental_core.sql:/docker-entrypoint-initdb.d/026.sql:ro
+      - ./sqls/upgrade/V027__physical_exam.sql:/docker-entrypoint-initdb.d/027.sql:ro
+      - ./sqls/upgrade/V028__health_attachment.sql:/docker-entrypoint-initdb.d/028.sql:ro
+      - ./sqls/upgrade/V029__development_core.sql:/docker-entrypoint-initdb.d/029.sql:ro
+      - ./sqls/upgrade/V030__development_optional_interest_date.sql:/docker-entrypoint-initdb.d/030.sql:ro
+      - ./sqls/upgrade/V031__notification_core.sql:/docker-entrypoint-initdb.d/031.sql:ro
+      - ./sqls/upgrade/V032__notification_utc_defaults.sql:/docker-entrypoint-initdb.d/032.sql:ro
+      - ./sqls/upgrade/V033__reports_core.sql:/docker-entrypoint-initdb.d/033.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
@@ -40,6 +56,9 @@ services:
       DB_PASSWORD: family_growth
       SPRING_PROFILES_ACTIVE: prod
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random bytes}
+      MEDICAL_STORAGE_ROOT: /app/private-health
+    volumes:
+      - health-files:/app/private-health
     ports: ["8080:8080"]
     depends_on:
       mysql:
@@ -51,3 +70,4 @@ services:
       - backend
 volumes:
   mysql-data:
+  health-files:

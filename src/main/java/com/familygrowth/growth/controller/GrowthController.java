@@ -25,8 +25,8 @@ public class GrowthController {
  @GetMapping("/api/v1/children/{childId}/growth/trend")public ApiResponse<List<GrowthRecordService.Point>> trend(@PathVariable long childId,@RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@RequestParam(required=false)GrowthStandardCode standardCode){return ApiResponse.success(records.trend(childId,from,to,standardCode));}
  @GetMapping("/api/v1/growth-standards")public ApiResponse<List<GrowthStandardMetadata>> standards(){return ApiResponse.success(standards.standards());}
  @GetMapping("/api/v1/growth-standards/{code}/curve")public ApiResponse<List<GrowthCurvePoint>> curve(@PathVariable GrowthStandardCode code,@RequestParam Gender gender,@RequestParam GrowthMetric metric,@RequestParam(defaultValue="0")int ageFromMonths,@RequestParam(defaultValue="216")int ageToMonths){return ApiResponse.success(standards.curve(code,gender,metric,ageFromMonths,ageToMonths));}
- @PreAuthorize("hasAnyAuthority('SUPER_ADMIN','SYSTEM_ADMIN','AUDITOR')")
+ @PreAuthorize("hasAuthority('CHILD_READ')")
  @GetMapping("/api/v1/admin/growth-records")public ApiResponse<PageResponse<GrowthRecord>> adminList(@RequestParam long childId,@RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@RequestParam(defaultValue="1")long page,@RequestParam(defaultValue="20")long size){return ApiResponse.success(records.adminList(childId,from,to,page,size));}
- @PreAuthorize("hasAnyAuthority('SUPER_ADMIN','SYSTEM_ADMIN','AUDITOR')")
+ @PreAuthorize("hasAuthority('CHILD_READ')")
  @GetMapping("/api/v1/admin/growth-records/{id}/analysis")public ApiResponse<GrowthAnalysis> adminAnalysis(@PathVariable long id,@RequestParam(required=false)GrowthStandardCode standardCode){return ApiResponse.success(records.adminAnalysis(id,standardCode));}
 }

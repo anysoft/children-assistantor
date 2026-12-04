@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   application:
     name: children-assistantor
   profiles:
@@ -26,6 +30,20 @@ management:
     web:
       exposure:
         include: health,info
+growth:
+  default-standard: ${GROWTH_DEFAULT_STANDARD:WHO}
+  minimum-interval-days: ${GROWTH_MINIMUM_INTERVAL_DAYS:30}
+  alert:
+    enabled: ${GROWTH_ALERT_ENABLED:true}
+    bmi-low-z: ${GROWTH_ALERT_BMI_LOW_Z:-2}
+    bmi-high-z: ${GROWTH_ALERT_BMI_HIGH_Z:2}
+    height-low-z: ${GROWTH_ALERT_HEIGHT_LOW_Z:-2}
+    weight-low-z: ${GROWTH_ALERT_WEIGHT_LOW_Z:-2}
+    height-velocity-low: ${GROWTH_ALERT_HEIGHT_VELOCITY_LOW:4}
+    percentile-drop-threshold: ${GROWTH_ALERT_PERCENTILE_DROP:20}
+    weight-drop-fraction: ${GROWTH_ALERT_WEIGHT_DROP_FRACTION:0.05}
+    minimum-trend-days: ${GROWTH_ALERT_MINIMUM_TREND_DAYS:90}
+    velocity-minimum-days: ${GROWTH_ALERT_VELOCITY_MINIMUM_DAYS:150}
 children-assistantor:
   web-base-url: ${WEB_BASE_URL:http://localhost:5173}
   bootstrap-admin:
@@ -52,3 +70,26 @@ children-assistantor:
     alert-image-key: ${FEISHU_ALERT_IMAGE_KEY:}
     alert-chat-ids: ${FEISHU_ALERT_CHAT_IDS:}
     allowed-chat-ids: ${FEISHU_ALLOWED_CHAT_IDS:}
+
+reports:
+  enabled: ${REPORTS_ENABLED:true}
+  worker-cron: ${REPORT_WORKER_CRON:*/15 * * * * *}
+  schedule-cron: ${REPORT_SCHEDULE_CRON:0 * * * * *}
+  cleanup-cron: ${REPORT_CLEANUP_CRON:0 45 3 * * *}
+  max-attempts: ${REPORT_MAX_ATTEMPTS:3}
+  font-path: ${REPORT_FONT_PATH:}
+notification:
+  enabled: ${NOTIFICATION_ENABLED:true}
+  dispatch-cron: ${NOTIFICATION_DISPATCH_CRON:*/10 * * * * *}
+  cleanup-cron: ${NOTIFICATION_CLEANUP_CRON:0 15 3 * * *}
+  critical-override-allowed: ${NOTIFICATION_CRITICAL_OVERRIDE_ALLOWED:false}
+  fallback-timezone: ${NOTIFICATION_FALLBACK_TIMEZONE:UTC}
+  max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:4}
+  aggregation-window-seconds: ${NOTIFICATION_AGGREGATION_WINDOW_SECONDS:120}
+  web-push:
+    enabled: ${WEB_PUSH_ENABLED:false}
+    public-key: ${WEB_PUSH_PUBLIC_KEY:}
+    private-key: ${WEB_PUSH_PRIVATE_KEY:}
+    subject: ${WEB_PUSH_SUBJECT:}
+  retention:
+    days: ${NOTIFICATION_RETENTION_DAYS:180}

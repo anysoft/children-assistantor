@@ -855,3 +855,1611 @@ INSERT INTO allergen_definition(id,allergen_code,name_cn,name_en,category,descri
 (1700000000000000009,'SESAME','芝麻','SESAME','COMMON','标准化过敏原定义',9,'ACTIVE',0,0,0),
 (1700000000000000010,'OTHER','其他','OTHER','COMMON','标准化过敏原定义',10,'ACTIVE',0,0,0);
 INSERT INTO schema_version(version,description) VALUES('V017','Allergy and Meal Planning Core V1');
+
+CREATE TABLE feishu_bind_code (
+ id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ code_hash CHAR(64) NOT NULL COMMENT '一次性绑定码 SHA-256，不保存原文',
+ expires_at DATETIME(3) NOT NULL,
+ consumed_at DATETIME(3) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ PRIMARY KEY(id),
+ UNIQUE KEY uk_feishu_bind_code_hash(code_hash),
+ KEY idx_feishu_bind_user_active(user_id,consumed_at,expires_at),
+ CONSTRAINT fk_feishu_bind_user FOREIGN KEY(user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='飞书账号一次性绑定码';
+
+INSERT INTO schema_version(version,description) VALUES('V018','secure Feishu account binding');
+-- Sleep Core V1. Session local timestamps retain their timezone snapshot; UTC bounds support overlap checks.
+CREATE TABLE child_sleep_session (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, sleep_type VARCHAR(24) NOT NULL,
+ sleep_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL,
+ bed_time DATETIME(3) NULL, sleep_attempt_at DATETIME(3) NULL,
+ sleep_onset_at DATETIME(3) NOT NULL, wake_up_at DATETIME(3) NOT NULL, out_of_bed_at DATETIME(3) NULL,
+ onset_utc DATETIME(3) NOT NULL, wake_utc DATETIME(3) NOT NULL,
+ calculated_sleep_minutes INT NOT NULL, time_in_bed_minutes INT NULL, sleep_latency_minutes INT NULL,
+ awake_minutes INT NOT NULL DEFAULT 0, sleep_efficiency_percent DECIMAL(6,2) NULL, awakening_count INT NOT NULL DEFAULT 0,
+ sleep_quality VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED', fall_asleep_difficulty VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED',
+ wake_mood VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED', nightmare VARCHAR(16) NOT NULL DEFAULT 'NOT_RECORDED', snoring VARCHAR(16) NOT NULL DEFAULT 'NOT_RECORDED',
+ remark VARCHAR(2000) NULL, data_source VARCHAR(32) NOT NULL DEFAULT 'PARENT_REPORTED', external_source_id VARCHAR(191) NULL,
+ data_quality VARCHAR(24) NOT NULL DEFAULT 'USER_REPORTED',
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_sleep_child_date(child_id,sleep_date,deleted), KEY idx_sleep_child_onset(child_id,sleep_onset_at),
+ KEY idx_sleep_child_type_date(child_id,sleep_type,sleep_date), KEY idx_sleep_overlap(child_id,onset_utc,wake_utc,deleted),
+ UNIQUE KEY uk_sleep_external(child_id,data_source,external_source_id),
+ CONSTRAINT fk_sleep_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_sleep_bounds CHECK(onset_utc<wake_utc AND calculated_sleep_minutes>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_sleep_awakening (
+ id BIGINT NOT NULL PRIMARY KEY, sleep_session_id BIGINT NOT NULL, child_id BIGINT NOT NULL,
+ awakened_at DATETIME(3) NULL, back_to_sleep_at DATETIME(3) NULL, duration_minutes INT NOT NULL,
+ data_quality VARCHAR(24) NOT NULL, reason VARCHAR(255) NULL, remark VARCHAR(1000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_awakening_session(sleep_session_id,deleted),
+ CONSTRAINT fk_awakening_session FOREIGN KEY(sleep_session_id) REFERENCES child_sleep_session(id),
+ CONSTRAINT fk_awakening_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_awakening_duration CHECK(duration_minutes>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_sleep_daily (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, summary_date DATE NOT NULL,
+ night_sleep_minutes INT NOT NULL, nap_minutes INT NOT NULL, other_sleep_minutes INT NOT NULL, total_sleep_minutes INT NOT NULL,
+ night_session_count INT NOT NULL, nap_session_count INT NOT NULL, other_session_count INT NOT NULL,
+ awakening_count INT NOT NULL, awake_minutes INT NOT NULL, snoring_count INT NOT NULL,
+ bed_time TIME NULL, sleep_onset_time TIME NULL, wake_up_time TIME NULL,
+ sleep_latency_minutes DECIMAL(8,2) NULL, sleep_efficiency_percent DECIMAL(6,2) NULL,
+ calculation_status VARCHAR(24) NOT NULL, calculation_version VARCHAR(32) NOT NULL, calculated_at DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_sleep_daily(child_id,summary_date), CONSTRAINT fk_sleep_daily_child FOREIGN KEY(child_id) REFERENCES child(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE sleep_reference_standard (
+ id BIGINT NOT NULL PRIMARY KEY, standard_code VARCHAR(32) NOT NULL, standard_version VARCHAR(64) NOT NULL,
+ name VARCHAR(255) NOT NULL, source VARCHAR(1000) NOT NULL, retrieved_at DATE NOT NULL, note VARCHAR(1000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_sleep_standard(standard_code,standard_version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE sleep_duration_reference (
+ id BIGINT NOT NULL PRIMARY KEY, standard_id BIGINT NOT NULL,
+ min_age_months INT NOT NULL, max_age_months_exclusive INT NOT NULL,
+ min_recommended_minutes INT NOT NULL, max_recommended_minutes INT NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_sleep_age(standard_id,min_age_months,max_age_months_exclusive),
+ CONSTRAINT fk_sleep_ref_standard FOREIGN KEY(standard_id) REFERENCES sleep_reference_standard(id),
+ CONSTRAINT chk_sleep_ref CHECK(min_age_months<max_age_months_exclusive AND min_recommended_minutes<=max_recommended_minutes)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO sleep_reference_standard(id,standard_code,standard_version,name,source,retrieved_at,note)
+VALUES(71001,'AASM','2016','AASM Recommended Amount of Sleep for Pediatric Populations',
+'https://aasm.org/resources/pdf/pediatricsleepdurationconsensus.pdf','2026-09-08',
+'J Clin Sleep Med 2016;12(6):785-786. DOI 10.5664/jcsm.5866. Total sleep per 24 hours including naps. Age bands use completed months, upper bound exclusive; under 4 months unsupported.');
+INSERT INTO sleep_duration_reference(id,standard_id,min_age_months,max_age_months_exclusive,min_recommended_minutes,max_recommended_minutes) VALUES
+(71101,71001,4,12,720,960),(71102,71001,12,36,660,840),(71103,71001,36,72,600,780),
+(71104,71001,72,156,540,720),(71105,71001,156,228,480,600);
+
+CREATE TABLE child_sleep_target (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, target_sleep_minutes INT NULL,
+ target_bed_time TIME NULL, target_sleep_onset_time TIME NULL, target_wake_time TIME NULL,
+ valid_from DATE NOT NULL, valid_to DATE NULL, source_type VARCHAR(32) NOT NULL DEFAULT 'PARENT_DEFINED',
+ remark VARCHAR(1000) NULL, reminder_enabled TINYINT(1) NOT NULL DEFAULT 0, remind_before_minutes INT NOT NULL DEFAULT 20,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_sleep_target_dates(child_id,valid_from,valid_to,deleted), KEY idx_sleep_target_reminder(reminder_enabled,status,id),
+ CONSTRAINT fk_sleep_target_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_sleep_target_dates CHECK(valid_to IS NULL OR valid_to>=valid_from)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Preserve historical night-only values rather than silently reinterpreting them.
+ALTER TABLE child_daily_record ADD sleep_minutes_basis VARCHAR(24) NOT NULL DEFAULT 'LEGACY_NIGHT';
+INSERT INTO schema_version(version,description) VALUES('V019','Sleep Core V1 sessions awakenings references targets and daily integration');
+
+-- Activity Core V1: exact UTC intervals and explicitly estimated durations.
+CREATE TABLE activity_type_definition (
+ id BIGINT NOT NULL PRIMARY KEY, activity_code VARCHAR(64) NOT NULL, name_cn VARCHAR(100) NOT NULL, name_en VARCHAR(100) NULL,
+ category VARCHAR(32) NOT NULL, default_intensity VARCHAR(24) NOT NULL DEFAULT 'UNKNOWN',
+ is_exercise_default TINYINT(1) NOT NULL DEFAULT 0, is_outdoor_default TINYINT(1) NOT NULL DEFAULT 0,
+ is_mvpa_default TINYINT(1) NOT NULL DEFAULT 0, is_bone_strengthening_default TINYINT(1) NOT NULL DEFAULT 0,
+ description VARCHAR(1000) NULL, icon VARCHAR(100) NULL, sort_order INT NOT NULL DEFAULT 0,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_activity_type_code(activity_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_activity_session (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, activity_type_id BIGINT NOT NULL,
+ activity_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL,
+ started_at DATETIME(3) NULL, ended_at DATETIME(3) NULL, start_utc DATETIME(3) NULL, end_utc DATETIME(3) NULL,
+ duration_minutes INT NOT NULL, intensity_level VARCHAR(24) NOT NULL,
+ is_exercise TINYINT(1) NOT NULL, is_outdoor TINYINT(1) NOT NULL, is_mvpa TINYINT(1) NOT NULL,
+ is_bone_strengthening TINYINT(1) NOT NULL DEFAULT 0, activity_type_name VARCHAR(100) NOT NULL,
+ location_text VARCHAR(255) NULL, source_type VARCHAR(32) NOT NULL DEFAULT 'PARENT_REPORTED',
+ source_id BIGINT NULL, external_source_id VARCHAR(191) NULL, data_quality VARCHAR(24) NOT NULL,
+ remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_activity_child_date(child_id,activity_date,deleted),
+ KEY idx_activity_child_start(child_id,start_utc,end_utc,deleted),
+ KEY idx_activity_child_type_date(child_id,activity_type_id,activity_date),
+ KEY idx_activity_child_outdoor_date(child_id,is_outdoor,activity_date),
+ UNIQUE KEY uk_activity_external(child_id,source_type,external_source_id),
+ CONSTRAINT fk_activity_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_activity_type FOREIGN KEY(activity_type_id) REFERENCES activity_type_definition(id),
+ CONSTRAINT chk_activity_duration CHECK(duration_minutes BETWEEN 1 AND 1440),
+ CONSTRAINT chk_activity_time CHECK(
+  (started_at IS NULL AND ended_at IS NULL AND start_utc IS NULL AND end_utc IS NULL AND data_quality IN ('ESTIMATED','DEVICE','IMPORTED'))
+  OR (started_at IS NOT NULL AND ended_at IS NOT NULL AND start_utc IS NOT NULL AND end_utc IS NOT NULL AND end_utc>start_utc AND data_quality IN ('EXACT','USER_REPORTED','DEVICE','IMPORTED')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_screen_session (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, screen_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL,
+ device_type VARCHAR(32) NOT NULL, usage_type VARCHAR(32) NOT NULL,
+ started_at DATETIME(3) NULL, ended_at DATETIME(3) NULL, start_utc DATETIME(3) NULL, end_utc DATETIME(3) NULL,
+ reported_zero TINYINT(1) NOT NULL DEFAULT 0, duration_minutes INT NOT NULL, is_educational TINYINT(1) NOT NULL DEFAULT 0, is_background_screen TINYINT(1) NOT NULL DEFAULT 0,
+ source_type VARCHAR(32) NOT NULL DEFAULT 'PARENT_REPORTED', external_source_id VARCHAR(191) NULL,
+ data_quality VARCHAR(24) NOT NULL, remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_screen_child_date(child_id,screen_date,deleted), KEY idx_screen_child_start(child_id,start_utc,end_utc,deleted),
+ UNIQUE KEY uk_screen_external(child_id,source_type,external_source_id),
+ CONSTRAINT fk_screen_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_screen_duration CHECK(duration_minutes BETWEEN 0 AND 1440 AND ((reported_zero=1 AND duration_minutes=0 AND is_background_screen=0 AND data_quality='REPORTED_ZERO') OR (reported_zero=0 AND duration_minutes>0))),
+ CONSTRAINT chk_screen_time CHECK(
+  (started_at IS NULL AND ended_at IS NULL AND start_utc IS NULL AND end_utc IS NULL AND data_quality IN ('ESTIMATED','DEVICE','IMPORTED','REPORTED_ZERO'))
+  OR (started_at IS NOT NULL AND ended_at IS NOT NULL AND start_utc IS NOT NULL AND end_utc IS NOT NULL AND end_utc>start_utc AND data_quality IN ('EXACT','USER_REPORTED','DEVICE','IMPORTED')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_activity_daily (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, summary_date DATE NOT NULL,
+ total_activity_minutes INT NULL, exercise_minutes INT NULL, mvpa_minutes INT NULL, vigorous_minutes INT NULL,
+ outdoor_minutes INT NULL, bone_strengthening_minutes INT NULL, screen_minutes INT NULL,
+ educational_screen_minutes INT NULL, background_screen_minutes INT NULL,
+ activity_session_count INT NOT NULL DEFAULT 0, screen_session_count INT NOT NULL DEFAULT 0,
+ activity_contains_estimates TINYINT(1) NOT NULL DEFAULT 0, screen_contains_estimates TINYINT(1) NOT NULL DEFAULT 0,
+ calculation_status VARCHAR(24) NOT NULL, calculation_version VARCHAR(32) NOT NULL, calculated_at DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_activity_daily(child_id,summary_date),
+ CONSTRAINT fk_activity_daily_child FOREIGN KEY(child_id) REFERENCES child(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE activity_reference_standard (
+ id BIGINT NOT NULL PRIMARY KEY, standard_code VARCHAR(32) NOT NULL, standard_version VARCHAR(64) NOT NULL,
+ name VARCHAR(255) NOT NULL, source VARCHAR(1000) NOT NULL, retrieved_at DATE NOT NULL, note VARCHAR(1000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_activity_standard(standard_code,standard_version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE activity_duration_reference (
+ id BIGINT NOT NULL PRIMARY KEY, standard_id BIGINT NOT NULL, min_age_months INT NOT NULL, max_age_months_exclusive INT NOT NULL,
+ recommended_activity_minutes INT NULL, recommended_mvpa_minutes INT NULL,
+ recommended_outdoor_minutes INT NULL, recommended_screen_max_minutes INT NULL,
+ activity_basis VARCHAR(32) NOT NULL DEFAULT 'DAILY', mvpa_basis VARCHAR(32) NOT NULL DEFAULT 'DAILY',
+ screen_basis VARCHAR(32) NOT NULL DEFAULT 'SEDENTARY_SCREEN', note VARCHAR(1000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_activity_reference_age(standard_id,min_age_months,max_age_months_exclusive),
+ CONSTRAINT fk_activity_ref_standard FOREIGN KEY(standard_id) REFERENCES activity_reference_standard(id),
+ CONSTRAINT chk_activity_ref_age CHECK(min_age_months>=0 AND min_age_months<max_age_months_exclusive)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_activity_target (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, target_type VARCHAR(32) NOT NULL,
+ target_value_minutes INT NOT NULL, valid_from DATE NOT NULL, valid_to DATE NULL,
+ source_type VARCHAR(32) NOT NULL DEFAULT 'PARENT_DEFINED', remark VARCHAR(1000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_activity_target_dates(child_id,target_type,valid_from,valid_to,deleted),
+ CONSTRAINT fk_activity_target_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_activity_target_value CHECK(target_value_minutes BETWEEN 0 AND 1440),
+ CONSTRAINT chk_activity_target_dates CHECK(valid_to IS NULL OR valid_to>=valid_from)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_activity_setting (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL,
+ screen_reminder_enabled TINYINT(1) NOT NULL DEFAULT 0,
+ outdoor_reminder_enabled TINYINT(1) NOT NULL DEFAULT 0,
+ trend_alert_enabled TINYINT(1) NOT NULL DEFAULT 1,
+ screen_warning_percent INT NOT NULL DEFAULT 80, outdoor_remind_time TIME NOT NULL DEFAULT '17:00:00',
+ last_rule_date DATE NULL, last_task_date DATE NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_activity_setting(child_id),
+ CONSTRAINT fk_activity_setting_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_activity_screen_warning CHECK(screen_warning_percent BETWEEN 1 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Numeric values retain their original guidance scope, not invented universal family goals.
+INSERT INTO activity_reference_standard(id,standard_code,standard_version,name,source,retrieved_at,note) VALUES
+(81001,'WHO','2019','WHO under-five movement and sedentary screen guidance',
+'https://www.who.int/news-room/detail/24-04-2019-to-grow-up-healthy-children-need-to-sit-less-and-play-more','2026-09-08',
+'ISBN 9789241550536. No universal infant total-activity or outdoor-minute target.'),
+(81002,'WHO','2020','WHO physical activity and sedentary behaviour: children aged 5-17',
+'https://www.who.int/europe/news-room/fact-sheets/item/physical-activity','2026-09-08',
+'ISBN 9789240014886. MVPA 60 minutes is an average across the week; vigorous and muscle/bone-strengthening activities at least 3 days/week. No numeric screen maximum loaded.');
+INSERT INTO activity_duration_reference(id,standard_id,min_age_months,max_age_months_exclusive,recommended_activity_minutes,recommended_mvpa_minutes,recommended_screen_max_minutes,mvpa_basis,note) VALUES
+(81101,81001,0,12,NULL,NULL,0,'DAILY','Screen not recommended; no general exercise minute target. Infant tummy time is not a general activity target.'),
+(81102,81001,12,24,180,NULL,0,'DAILY','All-intensity movement throughout day; sedentary screen not recommended.'),
+(81103,81001,24,36,180,NULL,60,'DAILY','All-intensity movement throughout day; less sedentary screen is better.'),
+(81104,81001,36,60,180,60,60,'DAILY','At least 60 of the 180 activity minutes at moderate-to-vigorous intensity.'),
+(81105,81002,60,216,NULL,60,NULL,'WEEKLY_DAILY_AVERAGE','Do not turn a single low day into a WHO noncompliance warning.');
+
+INSERT INTO activity_type_definition(id,activity_code,name_cn,name_en,category,default_intensity,is_exercise_default,is_outdoor_default,is_mvpa_default,is_bone_strengthening_default,sort_order) VALUES
+(81201,'WALKING','步行','Walking','DAILY_ACTIVITY','LIGHT',0,1,0,0,1),
+(81202,'RUNNING','跑步','Running','AEROBIC','MODERATE',1,1,1,1,2),
+(81203,'CYCLING','骑行','Cycling','AEROBIC','MODERATE',1,1,1,0,3),
+(81204,'FOOTBALL','足球','Football','BALL_SPORT','MODERATE',1,1,1,1,4),
+(81205,'BASKETBALL','篮球','Basketball','BALL_SPORT','MODERATE',1,1,1,1,5),
+(81206,'BADMINTON','羽毛球','Badminton','BALL_SPORT','MODERATE',1,0,1,1,6),
+(81207,'TABLE_TENNIS','乒乓球','Table tennis','BALL_SPORT','MODERATE',1,0,1,0,7),
+(81208,'TENNIS','网球','Tennis','BALL_SPORT','MODERATE',1,0,1,1,8),
+(81209,'SWIMMING','游泳','Swimming','SWIMMING','MODERATE',1,0,1,0,9),
+(81210,'JUMP_ROPE','跳绳','Jump rope','BONE_STRENGTHENING','MODERATE',1,0,1,1,10),
+(81211,'DANCE','舞蹈','Dance','AEROBIC','MODERATE',1,0,1,1,11),
+(81212,'GYMNASTICS','体操','Gymnastics','FLEXIBILITY','LIGHT',1,0,0,0,12),
+(81213,'MARTIAL_ARTS','武术','Martial arts','STRENGTH','MODERATE',1,0,1,0,13),
+(81214,'PLAYGROUND','游乐场活动','Playground','FREE_PLAY','LIGHT',0,1,0,0,14),
+(81215,'PE_CLASS','体育课','PE class','SCHOOL_PE','UNKNOWN',1,0,0,0,15),
+(81216,'HIKING','徒步','Hiking','AEROBIC','MODERATE',1,1,1,0,16),
+(81217,'FREE_PLAY','自由玩耍','Free play','FREE_PLAY','LIGHT',0,0,0,0,17),
+(81218,'OUTDOOR_GENERAL','普通户外活动','Outdoor activity','DAILY_ACTIVITY','VERY_LIGHT',0,1,0,0,18),
+(81219,'OTHER','其他活动','Other activity','OTHER','UNKNOWN',0,0,0,0,19);
+
+ALTER TABLE child_daily_record ADD outdoor_source_type VARCHAR(32) NOT NULL DEFAULT 'MANUAL', ADD screen_source_type VARCHAR(32) NOT NULL DEFAULT 'MANUAL';
+ALTER TABLE child_daily_task ADD comparison_type VARCHAR(24) NOT NULL DEFAULT 'MIN_TARGET';
+ALTER TABLE child_daily_task_template ADD comparison_type VARCHAR(24) NOT NULL DEFAULT 'MIN_TARGET';
+UPDATE child_daily_task SET comparison_type='MAX_TARGET' WHERE task_type='SCREEN';
+UPDATE child_daily_task_template SET comparison_type='MAX_TARGET' WHERE task_type='SCREEN';
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(82001,'ACTIVITY_TYPE_MANAGE','管理活动类型');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(82011,1001,82001),(82012,1002,82001);
+INSERT INTO schema_version(version,description) VALUES('V020','Activity Core V1 sessions screen daily references targets settings');
+
+-- children-assistantor Phase 9 Health Event Core V1. No clinical threshold seeds.
+SET NAMES utf8mb4;
+
+CREATE TABLE symptom_definition (
+ id BIGINT NOT NULL PRIMARY KEY, symptom_code VARCHAR(64) NOT NULL, name_cn VARCHAR(100) NOT NULL, name_en VARCHAR(100) NULL,
+ category VARCHAR(32) NOT NULL, description VARCHAR(2000) NULL,
+ supports_severity TINYINT(1) NOT NULL DEFAULT 1, supports_frequency TINYINT(1) NOT NULL DEFAULT 0, supports_duration TINYINT(1) NOT NULL DEFAULT 1,
+ icon VARCHAR(64) NULL, sort_order INT NOT NULL DEFAULT 0,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_symptom_code(symptom_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_health_episode (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, episode_type VARCHAR(32) NOT NULL, title VARCHAR(200) NOT NULL,
+ timezone VARCHAR(64) NOT NULL, started_at DATETIME(3) NOT NULL, ended_at DATETIME(3) NULL, start_utc DATETIME(3) NOT NULL, end_utc DATETIME(3) NULL,
+ episode_status VARCHAR(24) NOT NULL, reported_diagnosis_text VARCHAR(2000) NULL, diagnosis_source VARCHAR(32) NULL,
+ primary_symptom_id BIGINT NULL, severity_level VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED', requires_medical_followup TINYINT(1) NOT NULL DEFAULT 0, remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_health_episode_child(id,child_id), KEY idx_health_episode_child_start(child_id,start_utc), KEY idx_health_episode_child_status(child_id,episode_status,deleted),
+ CONSTRAINT fk_health_episode_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_health_episode_primary_symptom FOREIGN KEY(primary_symptom_id) REFERENCES symptom_definition(id),
+ CONSTRAINT chk_health_episode_end CHECK((ended_at IS NULL AND end_utc IS NULL AND episode_status IN ('OPEN','OBSERVING','IMPROVING')) OR (ended_at IS NOT NULL AND end_utc IS NOT NULL AND end_utc>=start_utc AND episode_status IN ('RECOVERED','CLOSED'))),
+ CONSTRAINT chk_health_diagnosis_source CHECK((reported_diagnosis_text IS NULL AND diagnosis_source IS NULL) OR (reported_diagnosis_text IS NOT NULL AND diagnosis_source IS NOT NULL AND diagnosis_source IN ('PARENT_REPORTED','DOCTOR_REPORTED','HOSPITAL_REPORTED','OTHER')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_symptom_record (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, health_episode_id BIGINT NULL, symptom_id BIGINT NOT NULL, symptom_name VARCHAR(100) NOT NULL,
+ symptom_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL, started_at DATETIME(3) NULL, ended_at DATETIME(3) NULL, start_utc DATETIME(3) NULL, end_utc DATETIME(3) NULL,
+ severity_level VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED', initial_severity_level VARCHAR(24) NOT NULL DEFAULT 'NOT_RECORDED', frequency_value DECIMAL(10,2) NULL, frequency_unit VARCHAR(32) NULL, duration_minutes INT NULL,
+ is_ongoing TINYINT(1) NOT NULL, symptom_status VARCHAR(24) NOT NULL,
+ description VARCHAR(2000) NULL, trigger_note VARCHAR(2000) NULL, data_source VARCHAR(32) NOT NULL DEFAULT 'PARENT_REPORTED', data_quality VARCHAR(24) NOT NULL DEFAULT 'USER_REPORTED',
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_health_symptom_child(id,child_id), KEY idx_health_symptom_child_date(child_id,symptom_date,deleted), KEY idx_health_symptom_status(child_id,symptom_id,symptom_status), KEY idx_health_symptom_episode(health_episode_id,child_id),
+ CONSTRAINT fk_health_symptom_child FOREIGN KEY(child_id) REFERENCES child(id), CONSTRAINT fk_health_symptom_definition FOREIGN KEY(symptom_id) REFERENCES symptom_definition(id),
+ CONSTRAINT fk_health_symptom_episode FOREIGN KEY(health_episode_id,child_id) REFERENCES child_health_episode(id,child_id),
+ CONSTRAINT chk_health_symptom_frequency CHECK(frequency_value IS NULL OR frequency_value>=0),
+ CONSTRAINT chk_health_symptom_duration CHECK(duration_minutes IS NULL OR duration_minutes>=0),
+ CONSTRAINT chk_health_symptom_time CHECK(((started_at IS NULL AND start_utc IS NULL) OR (started_at IS NOT NULL AND start_utc IS NOT NULL)) AND ((ended_at IS NULL AND end_utc IS NULL) OR (ended_at IS NOT NULL AND end_utc IS NOT NULL)) AND (end_utc IS NULL OR start_utc IS NULL OR end_utc>=start_utc)),
+ CONSTRAINT chk_health_symptom_resolved CHECK((symptom_status='RESOLVED' AND is_ongoing=0 AND ended_at IS NOT NULL) OR (symptom_status<>'RESOLVED' AND ended_at IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_symptom_observation (
+ id BIGINT NOT NULL PRIMARY KEY, symptom_record_id BIGINT NOT NULL, child_id BIGINT NOT NULL,
+ timezone VARCHAR(64) NOT NULL, observed_at DATETIME(3) NOT NULL, observed_utc DATETIME(3) NOT NULL,
+ severity_level VARCHAR(24) NOT NULL, symptom_status VARCHAR(24) NOT NULL, frequency_value DECIMAL(10,2) NULL, note VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_symptom_observation_time(symptom_record_id,observed_utc), CONSTRAINT fk_symptom_observation_record FOREIGN KEY(symptom_record_id,child_id) REFERENCES child_symptom_record(id,child_id), CONSTRAINT chk_symptom_observation_frequency CHECK(frequency_value IS NULL OR frequency_value>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_temperature_record (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, health_episode_id BIGINT NULL,
+ temperature_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL, measured_at DATETIME(3) NOT NULL, measured_utc DATETIME(3) NOT NULL,
+ temperature_celsius DECIMAL(4,1) NOT NULL, measurement_site VARCHAR(24) NOT NULL, measurement_method VARCHAR(100) NULL, device_name VARCHAR(100) NULL,
+ is_estimated TINYINT(1) NOT NULL DEFAULT 0, remark VARCHAR(2000) NULL, data_source VARCHAR(32) NOT NULL DEFAULT 'PARENT_REPORTED',
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_temperature_child_time(child_id,measured_utc,deleted), KEY idx_temperature_child_date(child_id,temperature_date,deleted), KEY idx_temperature_episode_time(health_episode_id,child_id,measured_utc),
+ CONSTRAINT fk_temperature_child FOREIGN KEY(child_id) REFERENCES child(id), CONSTRAINT fk_temperature_episode FOREIGN KEY(health_episode_id,child_id) REFERENCES child_health_episode(id,child_id),
+ CONSTRAINT chk_temperature_range CHECK(temperature_celsius BETWEEN 30.0 AND 45.0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_health_observation (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, health_episode_id BIGINT NULL,
+ observation_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL, observed_at DATETIME(3) NOT NULL, observed_utc DATETIME(3) NOT NULL,
+ appetite_level VARCHAR(24) NULL, energy_level VARCHAR(24) NULL, mood_level VARCHAR(24) NULL,
+ hydration_note VARCHAR(1000) NULL, sleep_impact_level VARCHAR(24) NULL, activity_impact_level VARCHAR(24) NULL, remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_health_observation_child_date(child_id,observation_date,deleted), KEY idx_health_observation_episode(health_episode_id,child_id,observed_utc), CONSTRAINT fk_health_observation_child FOREIGN KEY(child_id) REFERENCES child(id), CONSTRAINT fk_health_observation_episode FOREIGN KEY(health_episode_id,child_id) REFERENCES child_health_episode(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_bowel_record (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, health_episode_id BIGINT NULL,
+ bowel_date DATE NOT NULL, timezone VARCHAR(64) NOT NULL, occurred_at DATETIME(3) NOT NULL, occurred_utc DATETIME(3) NOT NULL,
+ stool_type VARCHAR(24) NOT NULL, count_value INT NULL, blood_observed TINYINT(1) NULL, mucus_observed TINYINT(1) NULL, pain_associated TINYINT(1) NULL, remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ KEY idx_bowel_child_time(child_id,occurred_utc,deleted), KEY idx_bowel_child_date(child_id,bowel_date,deleted), KEY idx_bowel_episode(health_episode_id,child_id), CONSTRAINT fk_bowel_child FOREIGN KEY(child_id) REFERENCES child(id), CONSTRAINT fk_bowel_episode FOREIGN KEY(health_episode_id,child_id) REFERENCES child_health_episode(id,child_id), CONSTRAINT chk_bowel_count CHECK(count_value IS NULL OR count_value BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_health_daily (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, summary_date DATE NOT NULL,
+ has_active_symptom TINYINT(1) NULL, active_symptom_count INT NULL, max_symptom_severity VARCHAR(24) NULL,
+ has_temperature_record TINYINT(1) NULL, max_temperature_celsius DECIMAL(4,1) NULL, latest_temperature_celsius DECIMAL(4,1) NULL, latest_temperature_at DATETIME(3) NULL, latest_temperature_site VARCHAR(24) NULL, temperature_record_count INT NULL,
+ has_fever_record TINYINT(1) NULL, appetite_level VARCHAR(24) NULL, energy_level VARCHAR(24) NULL, mood_level VARCHAR(24) NULL, stool_status VARCHAR(24) NULL, stool_count INT NULL, open_episode_count INT NULL,
+ calculation_status VARCHAR(24) NOT NULL DEFAULT 'EMPTY', calculation_version VARCHAR(32) NOT NULL, calculated_at DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_health_daily_child_date(child_id,summary_date), CONSTRAINT fk_health_daily_child FOREIGN KEY(child_id) REFERENCES child(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO symptom_definition(id,symptom_code,name_cn,category,supports_frequency,sort_order) VALUES
+(83001,'FEVER','发热','GENERAL',0,1),
+(83002,'COUGH','咳嗽','RESPIRATORY',1,2),
+(83003,'RUNNY_NOSE','流鼻涕','RESPIRATORY',0,3),
+(83004,'NASAL_CONGESTION','鼻塞','RESPIRATORY',0,4),
+(83005,'SORE_THROAT','咽痛','RESPIRATORY',0,5),
+(83006,'SNEEZING','打喷嚏','RESPIRATORY',0,6),
+(83007,'HEADACHE','头痛','NEUROLOGICAL',0,7),
+(83008,'DIZZINESS','头晕','NEUROLOGICAL',0,8),
+(83009,'ABDOMINAL_PAIN','腹痛','DIGESTIVE',0,9),
+(83010,'NAUSEA','恶心','DIGESTIVE',0,10),
+(83011,'VOMITING','呕吐','DIGESTIVE',1,11),
+(83012,'DIARRHEA','腹泻','DIGESTIVE',1,12),
+(83013,'CONSTIPATION','便秘','DIGESTIVE',0,13),
+(83014,'RASH','皮疹','SKIN',0,14),
+(83015,'ITCHING','瘙痒','SKIN',0,15),
+(83016,'LOSS_OF_APPETITE','食欲下降','GENERAL',0,16),
+(83017,'LOW_ENERGY','精神不佳','GENERAL',0,17),
+(83018,'EAR_PAIN','耳痛','ENT',0,18),
+(83019,'EYE_DISCOMFORT','眼部不适','EYE',0,19),
+(83020,'MUSCLE_PAIN','肌肉痛','MUSCULOSKELETAL',0,20),
+(83021,'JOINT_PAIN','关节痛','MUSCULOSKELETAL',0,21),
+(83022,'SHORTNESS_OF_BREATH','呼吸困难','RESPIRATORY',0,22),
+(83023,'OTHER','其他','OTHER',0,23);
+ALTER TABLE child_daily_record
+ ADD COLUMN symptom_source_type VARCHAR(24) NULL,
+ ADD COLUMN fever_source_type VARCHAR(24) NULL,
+ ADD COLUMN temperature_source_type VARCHAR(24) NULL,
+ ADD COLUMN stool_source_type VARCHAR(24) NULL,
+ ADD COLUMN appetite_source_type VARCHAR(24) NULL,
+ ADD COLUMN energy_source_type VARCHAR(24) NULL,
+ ADD COLUMN mood_source_type VARCHAR(24) NULL;
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(83101,'SYMPTOM_DEFINITION_MANAGE','管理症状定义');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(83111,1001,83101),(83112,1002,83101);
+INSERT INTO schema_version(version,description) VALUES('V021','Health Event Core V1 structured records and lifecycle');
+
+-- children-assistantor Phase 10: actual visits, distinct from health episodes.
+CREATE TABLE child_medical_visit (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, health_episode_id BIGINT NULL,
+ visit_date DATE NOT NULL, visit_started_at DATETIME(3) NULL, visit_ended_at DATETIME(3) NULL,
+ start_utc DATETIME(3) NULL, end_utc DATETIME(3) NULL, timezone VARCHAR(64) NOT NULL,
+ visit_type VARCHAR(32) NOT NULL, hospital_name VARCHAR(200) NOT NULL, hospital_code VARCHAR(100) NULL,
+ department_name VARCHAR(200) NOT NULL, department_code VARCHAR(100) NULL, doctor_name VARCHAR(100) NULL,
+ visit_reason VARCHAR(2000) NOT NULL, chief_complaint VARCHAR(4000) NULL, visit_summary VARCHAR(4000) NULL,
+ medical_record_number VARCHAR(100) NULL, visit_status VARCHAR(24) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL DEFAULT 0, updated_by BIGINT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_medical_visit_child(id,child_id),
+ KEY idx_medical_visit_child_date(child_id,visit_date,deleted),
+ KEY idx_medical_visit_episode_date(health_episode_id,child_id,visit_date),
+ CONSTRAINT fk_medical_visit_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_medical_visit_episode FOREIGN KEY(health_episode_id,child_id) REFERENCES child_health_episode(id,child_id),
+ CONSTRAINT chk_medical_visit_time CHECK(
+  ((visit_started_at IS NULL AND start_utc IS NULL) OR (visit_started_at IS NOT NULL AND start_utc IS NOT NULL))
+  AND ((visit_ended_at IS NULL AND end_utc IS NULL) OR (visit_ended_at IS NOT NULL AND end_utc IS NOT NULL AND start_utc IS NOT NULL AND end_utc>=start_utc))),
+ CONSTRAINT chk_medical_visit_status CHECK(visit_status IN ('PLANNED','IN_PROGRESS','COMPLETED','CANCELLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO schema_version(version,description) VALUES('V022','Medical Core V1 visit records');
+
+-- children-assistantor Phase 11: vaccine reference provenance and actual records.
+-- No clinical schedule seeds. Publishing requires explicit human source verification.
+CREATE TABLE vaccine_definition (
+ id BIGINT NOT NULL PRIMARY KEY, vaccine_code VARCHAR(100) NOT NULL,
+ name_cn VARCHAR(200) NOT NULL, name_en VARCHAR(200) NULL, disease_name_cn VARCHAR(200) NULL,
+ vaccine_type VARCHAR(32) NOT NULL, manufacturer VARCHAR(200) NULL, description VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_vaccine_code(vaccine_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE vaccination_schedule_standard (
+ id BIGINT NOT NULL PRIMARY KEY, standard_code VARCHAR(100) NOT NULL, standard_name VARCHAR(200) NOT NULL,
+ country_code VARCHAR(16) NOT NULL, region_code VARCHAR(100) NOT NULL DEFAULT '',
+ version VARCHAR(100) NOT NULL, source_name VARCHAR(300) NOT NULL, source_url VARCHAR(2000) NOT NULL,
+ effective_from DATE NOT NULL, effective_to DATE NULL,
+ verified_by BIGINT NOT NULL, verified_at DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'PUBLISHED',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_vaccination_standard_version(standard_code,country_code,region_code,version),
+ CONSTRAINT chk_vaccination_standard_dates CHECK(effective_to IS NULL OR effective_to>=effective_from)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE vaccination_schedule_entry (
+ id BIGINT NOT NULL PRIMARY KEY, schedule_standard_id BIGINT NOT NULL, vaccine_id BIGINT NOT NULL,
+ dose_number INT NOT NULL, recommended_age_min_days INT NULL, recommended_age_max_days INT NULL,
+ recommended_interval_days INT NULL, is_required BOOLEAN NOT NULL, notes VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', sort_order INT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_vaccination_entry_dose(schedule_standard_id,vaccine_id,dose_number),
+ UNIQUE KEY uk_vaccination_entry_vaccine(id,vaccine_id),
+ CONSTRAINT fk_vaccination_entry_standard FOREIGN KEY(schedule_standard_id) REFERENCES vaccination_schedule_standard(id),
+ CONSTRAINT fk_vaccination_entry_vaccine FOREIGN KEY(vaccine_id) REFERENCES vaccine_definition(id),
+ CONSTRAINT chk_vaccination_entry_window CHECK(dose_number>0
+  AND (recommended_age_min_days IS NULL OR recommended_age_min_days>=0)
+  AND (recommended_age_max_days IS NULL OR recommended_age_max_days>=0)
+  AND (recommended_age_min_days IS NULL OR recommended_age_max_days IS NULL OR recommended_age_max_days>=recommended_age_min_days)
+  AND (recommended_interval_days IS NULL OR (recommended_interval_days>=0 AND dose_number>1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_vaccination_setting (
+ child_id BIGINT NOT NULL PRIMARY KEY, schedule_standard_id BIGINT NOT NULL,
+ reminder_enabled BOOLEAN NOT NULL DEFAULT FALSE, remind_days_before INT NOT NULL DEFAULT 7,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ CONSTRAINT fk_vaccination_setting_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_vaccination_setting_standard FOREIGN KEY(schedule_standard_id) REFERENCES vaccination_schedule_standard(id),
+ CONSTRAINT chk_vaccination_reminder_days CHECK(remind_days_before BETWEEN 0 AND 365)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_vaccination_record (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, vaccine_id BIGINT NOT NULL,
+ schedule_entry_id BIGINT NULL, dose_number INT NULL, vaccinated_at DATE NOT NULL, timezone VARCHAR(64) NOT NULL,
+ institution_name VARCHAR(200) NULL, doctor_name VARCHAR(100) NULL, manufacturer VARCHAR(200) NULL,
+ product_name VARCHAR(200) NULL, batch_number VARCHAR(100) NULL, expiry_date DATE NULL,
+ injection_site VARCHAR(100) NULL, administration_route VARCHAR(100) NULL, record_source VARCHAR(32) NOT NULL,
+ remark VARCHAR(2000) NULL, status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL, updated_by BIGINT NOT NULL,
+ KEY idx_vaccination_child_date(child_id,vaccinated_at,deleted), KEY idx_vaccination_vaccine_dose(vaccine_id,dose_number),
+ CONSTRAINT fk_vaccination_record_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_vaccination_record_vaccine FOREIGN KEY(vaccine_id) REFERENCES vaccine_definition(id),
+ CONSTRAINT fk_vaccination_record_entry FOREIGN KEY(schedule_entry_id,vaccine_id) REFERENCES vaccination_schedule_entry(id,vaccine_id),
+ CONSTRAINT chk_vaccination_dose CHECK(dose_number IS NULL OR dose_number>0),
+ CONSTRAINT chk_vaccination_source CHECK(record_source IN ('PARENT_REPORTED','DOCTOR','HOSPITAL','SCHOOL','COMMUNITY','IMPORTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO sys_permission(id,permission_code,permission_name)
+VALUES(84001,'VACCINATION_STANDARD_MANAGE','管理疫苗字典及版本化接种计划');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(84011,1001,84001),(84012,1002,84001);
+INSERT INTO schema_version(version,description) VALUES('V023','Preventive Care V1 vaccine references and vaccination records');
+
+-- Phase 11 vision examinations. No diagnostic cutoffs or fabricated clinical reference.
+CREATE TABLE child_vision_exam (
+ id BIGINT NOT NULL PRIMARY KEY, child_id BIGINT NOT NULL, exam_date DATE NOT NULL,
+ timezone VARCHAR(64) NOT NULL, exam_type VARCHAR(32) NOT NULL, acuity_scale VARCHAR(24) NOT NULL,
+ institution_name VARCHAR(200) NULL, doctor_name VARCHAR(100) NULL,
+ uncorrected_visual_acuity_right DECIMAL(6,3) NULL, uncorrected_visual_acuity_left DECIMAL(6,3) NULL,
+ corrected_visual_acuity_right DECIMAL(6,3) NULL, corrected_visual_acuity_left DECIMAL(6,3) NULL,
+ medical_visit_id BIGINT NULL, record_source VARCHAR(32) NOT NULL, next_followup_date DATE NULL,
+ remark VARCHAR(2000) NULL, status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE', deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL, updated_by BIGINT NOT NULL,
+ UNIQUE KEY uk_vision_exam_child(id,child_id), KEY idx_vision_child_date(child_id,exam_date,deleted),
+ CONSTRAINT fk_vision_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_vision_medical FOREIGN KEY(medical_visit_id,child_id) REFERENCES child_medical_visit(id,child_id),
+ CONSTRAINT chk_vision_scale CHECK(acuity_scale IN ('DECIMAL','LOGMAR','FIVE_POINT')),
+ CONSTRAINT chk_vision_followup CHECK(next_followup_date IS NULL OR next_followup_date>=exam_date),
+ CONSTRAINT chk_vision_source CHECK(record_source IN ('PARENT_REPORTED','DOCTOR','HOSPITAL','SCHOOL','COMMUNITY','IMPORTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE child_refraction_record (
+ id BIGINT NOT NULL PRIMARY KEY, vision_exam_id BIGINT NOT NULL, child_id BIGINT NOT NULL,
+ eye VARCHAR(8) NOT NULL, sphere_diopter DECIMAL(6,3) NULL, cylinder_diopter DECIMAL(6,3) NULL,
+ axis_degree INT NULL, spherical_equivalent DECIMAL(8,4) NULL,
+ measurement_method VARCHAR(100) NOT NULL, cycloplegic VARCHAR(8) NOT NULL, remark VARCHAR(2000) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_refraction_exam_eye(vision_exam_id,eye), KEY idx_refraction_child_created(child_id,created_at),
+ CONSTRAINT fk_refraction_exam FOREIGN KEY(vision_exam_id,child_id) REFERENCES child_vision_exam(id,child_id),
+ CONSTRAINT chk_refraction_eye CHECK(eye IN ('RIGHT','LEFT')),
+ CONSTRAINT chk_refraction_cycloplegic CHECK(cycloplegic IN ('YES','NO','UNKNOWN')),
+ CONSTRAINT chk_refraction_axis CHECK(axis_degree IS NULL OR axis_degree BETWEEN 0 AND 180)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO schema_version(version,description) VALUES('V024','Preventive Care vision examinations and refraction');
+
+-- Phase 11: raw ocular measurements and explicitly recorded prescriptions, no clinical inference.
+CREATE TABLE child_axial_length_record (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,vision_exam_id BIGINT NULL,
+ measured_at DATE NOT NULL,timezone VARCHAR(64) NOT NULL,right_eye_mm DECIMAL(6,3) NULL,left_eye_mm DECIMAL(6,3) NULL,
+ device_name VARCHAR(200) NULL,institution_name VARCHAR(200) NULL,record_source VARCHAR(32) NOT NULL,remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ KEY idx_axial_child_date(child_id,measured_at,deleted),
+ CONSTRAINT fk_axial_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_axial_exam FOREIGN KEY(vision_exam_id,child_id) REFERENCES child_vision_exam(id,child_id),
+ CONSTRAINT chk_axial_value CHECK((right_eye_mm IS NOT NULL OR left_eye_mm IS NOT NULL)
+ AND (right_eye_mm IS NULL OR right_eye_mm>0) AND (left_eye_mm IS NULL OR left_eye_mm>0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_glasses_prescription (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,vision_exam_id BIGINT NULL,
+ prescribed_at DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ right_sphere DECIMAL(6,3) NULL,right_cylinder DECIMAL(6,3) NULL,right_axis INT NULL,
+ left_sphere DECIMAL(6,3) NULL,left_cylinder DECIMAL(6,3) NULL,left_axis INT NULL,pd_mm DECIMAL(6,3) NULL,
+ valid_from DATE NULL,valid_to DATE NULL,institution_name VARCHAR(200) NULL,record_source VARCHAR(32) NOT NULL,remark VARCHAR(2000) NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ KEY idx_glasses_child_date(child_id,prescribed_at,deleted),
+ CONSTRAINT fk_glasses_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_glasses_exam FOREIGN KEY(vision_exam_id,child_id) REFERENCES child_vision_exam(id,child_id),
+ CONSTRAINT chk_glasses_axis CHECK((right_axis IS NULL OR right_axis BETWEEN 0 AND 180) AND (left_axis IS NULL OR left_axis BETWEEN 0 AND 180)),
+ CONSTRAINT chk_glasses_validity CHECK(valid_from IS NULL OR valid_to IS NULL OR valid_to>=valid_from),
+ CONSTRAINT chk_glasses_pd CHECK(pd_mm IS NULL OR pd_mm>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO schema_version(version,description) VALUES('V025','Vision axial length and glasses prescriptions');
+
+-- FDI identifiers verified against Australian Dental Association, 13th edition, Tooth Identification p14 (PDF p16).
+-- These are tooth identifiers, not clinical thresholds or inferred tooth health.
+CREATE TABLE tooth_definition (
+ tooth_code VARCHAR(2) NOT NULL PRIMARY KEY,dentition_type VARCHAR(16) NOT NULL,name_cn VARCHAR(100) NOT NULL,
+ quadrant INT NOT NULL,position INT NOT NULL,source_name VARCHAR(300) NOT NULL,source_url VARCHAR(2000) NOT NULL,
+ CONSTRAINT chk_tooth_position CHECK((dentition_type='PERMANENT' AND quadrant BETWEEN 1 AND 4 AND position BETWEEN 1 AND 8)
+ OR (dentition_type='PRIMARY' AND quadrant BETWEEN 5 AND 8 AND position BETWEEN 1 AND 5))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_dental_visit (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,visit_date DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ visit_type VARCHAR(32) NOT NULL,institution_name VARCHAR(200) NULL,dentist_name VARCHAR(100) NULL,
+ medical_visit_id BIGINT NULL,summary VARCHAR(2000) NULL,recommendation VARCHAR(2000) NULL,
+ next_followup_date DATE NULL,record_source VARCHAR(32) NOT NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ UNIQUE KEY uk_dental_child(id,child_id),KEY idx_dental_child_date(child_id,visit_date,deleted),
+ CONSTRAINT fk_dental_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_dental_medical FOREIGN KEY(medical_visit_id,child_id) REFERENCES child_medical_visit(id,child_id),
+ CONSTRAINT chk_dental_followup CHECK(next_followup_date IS NULL OR next_followup_date>=visit_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_tooth_event (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,tooth_code VARCHAR(2) NOT NULL,
+ event_type VARCHAR(32) NOT NULL,event_date DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ dental_visit_id BIGINT NULL,detail VARCHAR(2000) NULL,record_source VARCHAR(32) NOT NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ KEY idx_tooth_child_date(child_id,tooth_code,event_date,deleted),
+ CONSTRAINT fk_tooth_event_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_tooth_definition FOREIGN KEY(tooth_code) REFERENCES tooth_definition(tooth_code),
+ CONSTRAINT fk_tooth_dental FOREIGN KEY(dental_visit_id,child_id) REFERENCES child_dental_visit(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO tooth_definition(tooth_code,dentition_type,name_cn,quadrant,position,source_name,source_url) VALUES
+('11','PERMANENT','恒牙·右上·FDI 11',1,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('12','PERMANENT','恒牙·右上·FDI 12',1,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('13','PERMANENT','恒牙·右上·FDI 13',1,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('14','PERMANENT','恒牙·右上·FDI 14',1,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('15','PERMANENT','恒牙·右上·FDI 15',1,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('16','PERMANENT','恒牙·右上·FDI 16',1,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('17','PERMANENT','恒牙·右上·FDI 17',1,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('18','PERMANENT','恒牙·右上·FDI 18',1,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('21','PERMANENT','恒牙·左上·FDI 21',2,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('22','PERMANENT','恒牙·左上·FDI 22',2,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('23','PERMANENT','恒牙·左上·FDI 23',2,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('24','PERMANENT','恒牙·左上·FDI 24',2,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('25','PERMANENT','恒牙·左上·FDI 25',2,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('26','PERMANENT','恒牙·左上·FDI 26',2,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('27','PERMANENT','恒牙·左上·FDI 27',2,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('28','PERMANENT','恒牙·左上·FDI 28',2,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('31','PERMANENT','恒牙·左下·FDI 31',3,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('32','PERMANENT','恒牙·左下·FDI 32',3,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('33','PERMANENT','恒牙·左下·FDI 33',3,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('34','PERMANENT','恒牙·左下·FDI 34',3,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('35','PERMANENT','恒牙·左下·FDI 35',3,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('36','PERMANENT','恒牙·左下·FDI 36',3,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('37','PERMANENT','恒牙·左下·FDI 37',3,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('38','PERMANENT','恒牙·左下·FDI 38',3,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('41','PERMANENT','恒牙·右下·FDI 41',4,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('42','PERMANENT','恒牙·右下·FDI 42',4,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('43','PERMANENT','恒牙·右下·FDI 43',4,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('44','PERMANENT','恒牙·右下·FDI 44',4,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('45','PERMANENT','恒牙·右下·FDI 45',4,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('46','PERMANENT','恒牙·右下·FDI 46',4,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('47','PERMANENT','恒牙·右下·FDI 47',4,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('48','PERMANENT','恒牙·右下·FDI 48',4,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('51','PRIMARY','乳牙·右上·FDI 51',5,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('52','PRIMARY','乳牙·右上·FDI 52',5,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('53','PRIMARY','乳牙·右上·FDI 53',5,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('54','PRIMARY','乳牙·右上·FDI 54',5,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('55','PRIMARY','乳牙·右上·FDI 55',5,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('61','PRIMARY','乳牙·左上·FDI 61',6,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('62','PRIMARY','乳牙·左上·FDI 62',6,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('63','PRIMARY','乳牙·左上·FDI 63',6,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('64','PRIMARY','乳牙·左上·FDI 64',6,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('65','PRIMARY','乳牙·左上·FDI 65',6,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('71','PRIMARY','乳牙·左下·FDI 71',7,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('72','PRIMARY','乳牙·左下·FDI 72',7,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('73','PRIMARY','乳牙·左下·FDI 73',7,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('74','PRIMARY','乳牙·左下·FDI 74',7,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('75','PRIMARY','乳牙·左下·FDI 75',7,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('81','PRIMARY','乳牙·右下·FDI 81',8,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('82','PRIMARY','乳牙·右下·FDI 82',8,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('83','PRIMARY','乳牙·右下·FDI 83',8,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('84','PRIMARY','乳牙·右下·FDI 84',8,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('85','PRIMARY','乳牙·右下·FDI 85',8,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf');
+INSERT INTO schema_version(version,description) VALUES('V026','Dental visits and sourced FDI tooth events');
+
+-- Physical exams reference Growth and Vision; no duplicated measurements.
+CREATE TABLE physical_exam_metric_definition (
+ id BIGINT NOT NULL PRIMARY KEY,metric_code VARCHAR(100) NOT NULL,name_cn VARCHAR(200) NOT NULL,name_en VARCHAR(200) NULL,
+ category VARCHAR(100) NOT NULL,value_type VARCHAR(16) NOT NULL,default_unit VARCHAR(50) NULL,
+ description VARCHAR(2000) NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',sort_order INT NOT NULL DEFAULT 0,
+ UNIQUE KEY uk_physical_metric_code(metric_code),CONSTRAINT chk_physical_metric_type CHECK(value_type IN ('NUMERIC','TEXT','BOOLEAN'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_physical_exam (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,exam_date DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ exam_type VARCHAR(32) NOT NULL,institution_name VARCHAR(200) NULL,doctor_name VARCHAR(100) NULL,medical_visit_id BIGINT NULL,
+ overall_result VARCHAR(2000) NULL,recommendation VARCHAR(2000) NULL,next_exam_date DATE NULL,
+ growth_record_id BIGINT NULL,vision_exam_id BIGINT NULL,record_source VARCHAR(32) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ KEY idx_physical_child_date(child_id,exam_date,deleted),
+ CONSTRAINT fk_physical_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_physical_medical FOREIGN KEY(medical_visit_id,child_id) REFERENCES child_medical_visit(id,child_id),
+ CONSTRAINT fk_physical_growth FOREIGN KEY(growth_record_id) REFERENCES child_growth_record(id),
+ CONSTRAINT fk_physical_vision FOREIGN KEY(vision_exam_id,child_id) REFERENCES child_vision_exam(id,child_id),
+ CONSTRAINT chk_physical_followup CHECK(next_exam_date IS NULL OR next_exam_date>=exam_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_physical_exam_metric (
+ id BIGINT NOT NULL PRIMARY KEY,physical_exam_id BIGINT NOT NULL,metric_definition_id BIGINT NOT NULL,
+ numeric_value DECIMAL(14,4) NULL,text_value VARCHAR(2000) NULL,boolean_value BOOLEAN NULL,
+ unit VARCHAR(50) NULL,reference_range_text VARCHAR(1000) NULL,result_flag VARCHAR(24) NOT NULL,remark VARCHAR(2000) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_physical_metric(physical_exam_id,metric_definition_id),
+ CONSTRAINT fk_physical_metric_exam FOREIGN KEY(physical_exam_id) REFERENCES child_physical_exam(id),
+ CONSTRAINT fk_physical_metric_definition FOREIGN KEY(metric_definition_id) REFERENCES physical_exam_metric_definition(id),
+ CONSTRAINT chk_physical_metric_value CHECK((numeric_value IS NOT NULL)+(text_value IS NOT NULL)+(boolean_value IS NOT NULL)=1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(84101,'PHYSICAL_METRIC_MANAGE','管理体检项目定义');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(84111,1001,84101),(84112,1002,84101);
+INSERT INTO schema_version(version,description) VALUES('V027','Physical exams and typed metrics with Growth and Vision references');
+
+-- Unified private health attachment metadata, shared with Medical Visit.
+CREATE TABLE child_health_attachment (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,owner_type VARCHAR(32) NOT NULL,owner_id BIGINT NOT NULL,
+ storage_key VARCHAR(36) NOT NULL,original_name VARCHAR(200) NOT NULL,media_type VARCHAR(100) NOT NULL,byte_size BIGINT NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ UNIQUE KEY uk_health_attachment_key(storage_key),KEY idx_health_attachment_owner(child_id,owner_type,owner_id,deleted),
+ CONSTRAINT fk_health_attachment_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT chk_health_attachment_size CHECK(byte_size BETWEEN 1 AND 10485760)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO schema_version(version,description) VALUES('V028','Shared authorized private health attachments');
+-- Phase 12: structured development observations; no clinical milestone or assessment-question seeds.
+CREATE TABLE development_reference_standard (
+ id BIGINT NOT NULL PRIMARY KEY,standard_code VARCHAR(100) NOT NULL,standard_name VARCHAR(200) NOT NULL,
+ organization VARCHAR(200) NOT NULL,version VARCHAR(100) NOT NULL,source_name VARCHAR(300) NOT NULL,source_url VARCHAR(2000) NOT NULL,
+ license_note VARCHAR(2000) NULL,effective_date DATE NULL,source_verified BOOLEAN NOT NULL,
+ verified_by BIGINT NOT NULL,verified_at DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'PUBLISHED',created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_development_standard(standard_code,version),CHECK(source_verified=TRUE)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE development_domain_definition (
+ id BIGINT NOT NULL PRIMARY KEY,domain_code VARCHAR(100) NOT NULL,name_cn VARCHAR(200) NOT NULL,name_en VARCHAR(200) NULL,
+ applicable_age_min_months INT NULL,applicable_age_max_months INT NULL,description VARCHAR(2000) NULL,
+ sort_order INT NOT NULL DEFAULT 0,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_development_domain(domain_code),
+ CHECK(applicable_age_min_months IS NULL OR applicable_age_min_months>=0),
+ CHECK(applicable_age_max_months IS NULL OR applicable_age_max_months>=COALESCE(applicable_age_min_months,0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE development_milestone_definition (
+ id BIGINT NOT NULL PRIMARY KEY,milestone_code VARCHAR(100) NOT NULL,domain_id BIGINT NOT NULL,name_cn VARCHAR(300) NOT NULL,name_en VARCHAR(300) NULL,
+ description VARCHAR(2000) NULL,applicable_age_min_months INT NOT NULL,applicable_age_max_months INT NOT NULL,
+ reference_standard_id BIGINT NOT NULL,sort_order INT NOT NULL DEFAULT 0,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_milestone_version(reference_standard_id,milestone_code),
+ KEY idx_milestone_domain_age(domain_id,applicable_age_min_months,applicable_age_max_months),
+ FOREIGN KEY(domain_id) REFERENCES development_domain_definition(id),
+ FOREIGN KEY(reference_standard_id) REFERENCES development_reference_standard(id),
+ CHECK(applicable_age_min_months BETWEEN 0 AND 216 AND applicable_age_max_months BETWEEN applicable_age_min_months AND 216)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE subject_definition (
+ id BIGINT NOT NULL PRIMARY KEY,subject_code VARCHAR(100) NOT NULL,name_cn VARCHAR(200) NOT NULL,
+ description VARCHAR(2000) NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_development_subject(subject_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+ALTER TABLE course ADD UNIQUE KEY uk_course_development_child(id,child_id);
+ALTER TABLE child_physical_exam ADD UNIQUE KEY uk_physical_development_child(id,child_id);
+CREATE TABLE child_milestone_observation (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ milestone_id BIGINT NOT NULL,
+ observed_date DATE NOT NULL,
+ observation_status VARCHAR(24) NOT NULL,
+ confidence_level VARCHAR(16) NOT NULL,
+ source_type VARCHAR(32) NOT NULL,
+ publish_to_timeline BOOLEAN NOT NULL,
+ note VARCHAR(2000) NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__milestone_child(id,child_id),KEY idx_dev__milestone_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(milestone_id) REFERENCES development_milestone_definition(id),
+ CHECK(observation_status IN ('NOT_OBSERVED','EMERGING','ACHIEVED','NOT_APPLICABLE','UNKNOWN')),
+ CHECK(confidence_level IN ('LOW','MEDIUM','HIGH')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_behavior_observation (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ observed_at DATETIME(3) NOT NULL,
+ behavior_category VARCHAR(32) NOT NULL,
+ context_type VARCHAR(24) NOT NULL,
+ intensity_level VARCHAR(24) NOT NULL,
+ focus_level VARCHAR(24) NOT NULL,
+ frequency_level VARCHAR(100) NULL,
+ duration_minutes INT NULL,
+ positive_behavior BOOLEAN NOT NULL,
+ description VARCHAR(2000) NULL,
+ trigger_text VARCHAR(2000) NULL,
+ response_text VARCHAR(2000) NULL,
+ outcome_text VARCHAR(2000) NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,observed_at_utc DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__behavior_child(id,child_id),KEY idx_dev__behavior_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(behavior_category IN ('FOCUS','IMPULSIVITY','PERSISTENCE','FRUSTRATION','COOPERATION','INDEPENDENCE','ROUTINE','TRANSITION','CONFLICT','TANTRUM','RULE_FOLLOWING','OTHER')),
+ CHECK(context_type IN ('HOME','SCHOOL','COURSE','SOCIAL','MEAL','BEDTIME','HOMEWORK','SPORT','MEDICAL','OTHER')),
+ CHECK(intensity_level IN ('NOT_RECORDED','LOW','MEDIUM','HIGH')),
+ CHECK(focus_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_emotion_observation (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ observed_at DATETIME(3) NOT NULL,
+ emotion_type VARCHAR(24) NOT NULL,
+ intensity_level VARCHAR(24) NOT NULL,
+ duration_minutes INT NULL,
+ context_type VARCHAR(24) NOT NULL,
+ description VARCHAR(2000) NULL,
+ coping_method VARCHAR(1000) NULL,
+ resolved BOOLEAN NOT NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,observed_at_utc DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__emotion_child(id,child_id),KEY idx_dev__emotion_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(emotion_type IN ('HAPPY','CALM','EXCITED','SAD','ANGRY','ANXIOUS','FRUSTRATED','FEARFUL','IRRITABLE','OTHER')),
+ CHECK(intensity_level IN ('NOT_RECORDED','LOW','MEDIUM','HIGH')),
+ CHECK(context_type IN ('HOME','SCHOOL','COURSE','SOCIAL','MEAL','BEDTIME','HOMEWORK','SPORT','MEDICAL','OTHER')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_social_observation (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ observed_at DATETIME(3) NOT NULL,
+ context_type VARCHAR(24) NOT NULL,
+ interaction_type VARCHAR(32) NOT NULL,
+ peer_count INT NULL,
+ engagement_level VARCHAR(24) NOT NULL,
+ description VARCHAR(2000) NULL,
+ positive BOOLEAN NOT NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,observed_at_utc DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__social_child(id,child_id),KEY idx_dev__social_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(context_type IN ('HOME','SCHOOL','COURSE','SOCIAL','MEAL','BEDTIME','HOMEWORK','SPORT','MEDICAL','OTHER')),
+ CHECK(interaction_type IN ('INITIATED_INTERACTION','RESPONDED_INTERACTION','COOPERATIVE_PLAY','PARALLEL_PLAY','GROUP_ACTIVITY','CONFLICT','SHARING','HELPING','OTHER')),
+ CHECK(engagement_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_school_profile (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ school_name VARCHAR(200) NOT NULL,
+ grade_level VARCHAR(100) NOT NULL,
+ class_name VARCHAR(100) NULL,
+ school_year VARCHAR(100) NOT NULL,
+ homeroom_teacher VARCHAR(100) NULL,
+ start_date DATE NOT NULL,
+ end_date DATE NULL,
+ course_id BIGINT NULL,
+ publish_to_timeline BOOLEAN NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__school_child(id,child_id),KEY idx_dev__school_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(course_id,child_id) REFERENCES course(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_learning_profile (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ profile_date DATE NOT NULL,
+ school_profile_id BIGINT NULL,
+ learning_style_note VARCHAR(2000) NULL,
+ homework_independence_level VARCHAR(24) NULL,
+ attention_span_minutes INT NULL,
+ reading_level_note VARCHAR(2000) NULL,
+ learning_strength_note VARCHAR(2000) NULL,
+ learning_challenge_note VARCHAR(2000) NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__learning_profile_child(id,child_id),KEY idx_dev__learning_profile_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(school_profile_id,child_id) REFERENCES child_school_profile(id,child_id),
+ CHECK(homework_independence_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_learning_observation (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ observed_at DATETIME(3) NOT NULL,
+ subject_id BIGINT NULL,
+ course_id BIGINT NULL,
+ activity_type VARCHAR(32) NOT NULL,
+ duration_minutes INT NULL,
+ focus_level VARCHAR(24) NOT NULL,
+ independence_level VARCHAR(24) NOT NULL,
+ completion_status VARCHAR(24) NOT NULL,
+ difficulty_level VARCHAR(24) NULL,
+ description VARCHAR(2000) NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,observed_at_utc DATETIME(3) NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__learning_child(id,child_id),KEY idx_dev__learning_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(subject_id) REFERENCES subject_definition(id),
+ FOREIGN KEY(course_id,child_id) REFERENCES course(id,child_id),
+ CHECK(activity_type IN ('READING','WRITING','HOMEWORK','MATH_PRACTICE','MEMORIZATION','PROJECT','CREATIVE','MUSIC_PRACTICE','OTHER')),
+ CHECK(focus_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD')),
+ CHECK(independence_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(completion_status IN ('NOT_RECORDED','NOT_STARTED','IN_PROGRESS','COMPLETED','PARTIAL','NOT_COMPLETED')),
+ CHECK(difficulty_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_subject_progress (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ subject_id BIGINT NOT NULL,
+ record_date DATE NOT NULL,
+ progress_level VARCHAR(24) NOT NULL,
+ score_value DECIMAL(14,4) NULL,
+ score_scale VARCHAR(100) NULL,
+ raw_score_text VARCHAR(200) NULL,
+ teacher_comment VARCHAR(2000) NULL,
+ parent_comment VARCHAR(2000) NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__subject_progress_child(id,child_id),KEY idx_dev__subject_progress_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(subject_id) REFERENCES subject_definition(id),
+ CHECK(progress_level IN ('NEEDS_SUPPORT','DEVELOPING','EXPECTED','GOOD','EXCELLENT','UNKNOWN')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_school_adaptation_record (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ school_profile_id BIGINT NULL,
+ record_date DATE NOT NULL,
+ attendance_status VARCHAR(24) NULL,
+ school_willingness_level VARCHAR(24) NULL,
+ peer_relationship_level VARCHAR(24) NULL,
+ teacher_relationship_level VARCHAR(24) NULL,
+ class_participation_level VARCHAR(24) NULL,
+ homework_adaptation_level VARCHAR(24) NULL,
+ overall_note VARCHAR(2000) NULL,
+ source_type VARCHAR(32) NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__school_adaptation_child(id,child_id),KEY idx_dev__school_adaptation_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ FOREIGN KEY(school_profile_id,child_id) REFERENCES child_school_profile(id,child_id),
+ CHECK(attendance_status IN ('NOT_RECORDED','PRESENT','ABSENT','PARTIAL','EXCUSED','OTHER')),
+ CHECK(school_willingness_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(peer_relationship_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(teacher_relationship_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(class_participation_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(homework_adaptation_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_interest_strength (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ type VARCHAR(24) NOT NULL,
+ category VARCHAR(24) NOT NULL,
+ name VARCHAR(200) NOT NULL,
+ interest_level VARCHAR(24) NULL,
+ proficiency_level VARCHAR(200) NULL,
+ started_date DATE NOT NULL,
+ active BOOLEAN NOT NULL,
+ description VARCHAR(2000) NULL,
+ course_id BIGINT NULL,
+ publish_to_timeline BOOLEAN NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__interest_child(id,child_id),KEY idx_dev__interest_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(type IN ('INTEREST','STRENGTH','TALENT','PREFERENCE')),
+ CHECK(category IN ('SPORT','MUSIC','ART','READING','SCIENCE','MATH','LANGUAGE','BUILDING','CODING','SOCIAL','NATURE','OTHER')),
+ CHECK(interest_level IN ('NOT_RECORDED','LOW','VARIABLE','NORMAL','GOOD','HIGH')),
+ FOREIGN KEY(course_id,child_id) REFERENCES course(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_development_assessment (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,
+ assessment_date DATE NOT NULL,
+ assessment_type VARCHAR(32) NOT NULL,
+ assessment_name VARCHAR(200) NOT NULL,
+ standard_code VARCHAR(100) NULL,
+ standard_version VARCHAR(100) NULL,
+ source_name VARCHAR(300) NOT NULL,
+ source_url VARCHAR(2000) NULL,
+ institution_name VARCHAR(200) NULL,
+ professional_name VARCHAR(200) NULL,
+ raw_score DECIMAL(14,4) NULL,
+ standard_score DECIMAL(14,4) NULL,
+ percentile DECIMAL(7,4) NULL,
+ result_summary VARCHAR(4000) NULL,
+ recommendation VARCHAR(4000) NULL,
+ source_type VARCHAR(32) NOT NULL,
+ medical_visit_id BIGINT NULL,
+ physical_exam_id BIGINT NULL,
+ next_followup_date DATE NULL,
+ publish_to_timeline BOOLEAN NOT NULL,
+ timezone VARCHAR(64) NOT NULL,record_date_local DATE NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_dev__assessment_child(id,child_id),KEY idx_dev__assessment_date(child_id,record_date_local,deleted),
+ FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(assessment_type IN ('DEVELOPMENT','BEHAVIOR','LEARNING','SCHOOL_SCREENING','OTHER')),
+ CHECK(source_type IN ('PARENT','GRANDPARENT','TEACHER','SCHOOL','DOCTOR','THERAPIST','PROFESSIONAL_ASSESSMENT','OTHER')),
+ FOREIGN KEY(medical_visit_id,child_id) REFERENCES child_medical_visit(id,child_id),
+ FOREIGN KEY(physical_exam_id,child_id) REFERENCES child_physical_exam(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE INDEX idx_milestone_history ON child_milestone_observation(child_id,milestone_id,observed_date,deleted);
+CREATE INDEX idx_behavior_category ON child_behavior_observation(child_id,behavior_category,observed_at);
+CREATE INDEX idx_subject_progress_history ON child_subject_progress(child_id,subject_id,record_date);
+CREATE TABLE child_assessment_domain_score (
+ id BIGINT NOT NULL PRIMARY KEY,assessment_id BIGINT NOT NULL,domain_id BIGINT NOT NULL,
+ raw_score DECIMAL(14,4) NULL,standard_score DECIMAL(14,4) NULL,percentile DECIMAL(7,4) NULL,
+ level_text VARCHAR(200) NULL,remark VARCHAR(2000) NULL,
+ UNIQUE KEY uk_assessment_domain(assessment_id,domain_id),
+ FOREIGN KEY(assessment_id) REFERENCES child_development_assessment(id),
+ FOREIGN KEY(domain_id) REFERENCES development_domain_definition(id),
+ CHECK(percentile IS NULL OR percentile BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_development_setting (
+ child_id BIGINT NOT NULL PRIMARY KEY,reference_standard_id BIGINT NULL,
+ reminders_enabled BOOLEAN NOT NULL DEFAULT FALSE,milestone_timeline_default BOOLEAN NOT NULL DEFAULT FALSE,
+ minimum_observation_days INT NOT NULL DEFAULT 3,repeated_pattern_count INT NOT NULL DEFAULT 5,
+ updated_by BIGINT NOT NULL,updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(child_id) REFERENCES child(id),FOREIGN KEY(reference_standard_id) REFERENCES development_reference_standard(id),
+ CHECK(minimum_observation_days BETWEEN 1 AND 30),CHECK(repeated_pattern_count BETWEEN 2 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO development_domain_definition(id,domain_code,name_cn,sort_order) VALUES
+(85000,'GROSS_MOTOR','大运动',0),
+(85001,'FINE_MOTOR','精细运动',1),
+(85002,'LANGUAGE','语言',2),
+(85003,'COGNITIVE','认知',3),
+(85004,'SOCIAL','社交',4),
+(85005,'EMOTIONAL','情绪',5),
+(85006,'SELF_CARE','自理',6),
+(85007,'ADAPTIVE','适应',7),
+(85008,'ATTENTION','注意力观察',8),
+(85009,'EXECUTIVE_FUNCTION','执行功能观察',9),
+(85010,'LEARNING','学习',10),
+(85011,'SCHOOL_ADAPTATION','学校适应',11);
+INSERT INTO subject_definition(id,subject_code,name_cn) VALUES
+(85100,'CHINESE','语文'),
+(85101,'MATH','数学'),
+(85102,'ENGLISH','英语'),
+(85103,'SCIENCE','科学'),
+(85104,'ART','美术'),
+(85105,'MUSIC','音乐'),
+(85106,'PE','体育');
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(85200,'DEVELOPMENT_STANDARD_MANAGE','管理发育领域、学科与来源版本');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(85201,1001,85200),(85202,1002,85200);
+INSERT INTO schema_version(version,description) VALUES('V029','Development behavior learning school and assessment core');
+
+-- V030: An unknown interest start is not an invented historical date.
+ALTER TABLE child_interest_strength MODIFY started_date DATE NULL;
+INSERT INTO schema_version(version,description) VALUES('V030','Allow unknown interest start date');
+
+-- Notification delivery domain; not a replacement for business Alert/Task.
+-- All notification timestamps are UTC, never server-local wall time.
+CREATE TABLE notification_template (
+ id BIGINT PRIMARY KEY, template_code VARCHAR(100) NOT NULL, category VARCHAR(32) NOT NULL,
+ channel VARCHAR(24) NULL, title_template VARCHAR(300) NOT NULL, body_template VARCHAR(4000) NOT NULL,
+ action_type VARCHAR(40) NULL, privacy_level VARCHAR(24) NOT NULL, locale VARCHAR(16) NOT NULL DEFAULT 'zh-CN',
+ version INT NOT NULL, enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_notification_template(template_code,locale,version), CHECK(version>0),
+ CHECK(category IN ('GENERAL','COURSE','PICKUP','DAILY','TASK','GROWTH','NUTRITION','SLEEP','ACTIVITY','HEALTH','MEDICAL','MEDICATION','VACCINE','VISION','DENTAL','PHYSICAL_EXAM','DEVELOPMENT','LEARNING','REPORT','SYSTEM','SECURITY')), CHECK(privacy_level IN ('PUBLIC','NORMAL','SENSITIVE','HIGHLY_SENSITIVE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE notification_event (
+ id BIGINT PRIMARY KEY, event_type VARCHAR(100) NOT NULL, category VARCHAR(32) NOT NULL, level VARCHAR(16) NOT NULL,
+ child_id BIGINT NULL, source_type VARCHAR(64) NOT NULL, source_id BIGINT NULL,
+ template_code VARCHAR(100) NOT NULL, template_version INT NOT NULL, locale VARCHAR(16) NOT NULL,
+ title VARCHAR(300) NOT NULL, content VARCHAR(4000) NOT NULL, privacy_level VARCHAR(24) NOT NULL,
+ action_type VARCHAR(40) NOT NULL, action_target VARCHAR(300) NOT NULL, ack_alert_id BIGINT NULL,
+ scheduled_at DATETIME(3) NOT NULL, expires_at DATETIME(3) NOT NULL, dedup_key VARCHAR(191) NOT NULL,
+ aggregation_key VARCHAR(191) NULL, priority INT NOT NULL DEFAULT 0, status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), created_by BIGINT NULL,
+ UNIQUE KEY uk_notification_event_dedup(dedup_key), KEY idx_notification_event_due(status,scheduled_at),
+ KEY idx_notification_event_category(category,created_at), KEY idx_notification_event_child(child_id,created_at),
+ KEY idx_notification_event_source(source_type,source_id), KEY idx_notification_event_aggregation(aggregation_key),
+ FOREIGN KEY(child_id) REFERENCES child(id), FOREIGN KEY(ack_alert_id) REFERENCES alert_event(id),
+ CHECK(category IN ('GENERAL','COURSE','PICKUP','DAILY','TASK','GROWTH','NUTRITION','SLEEP','ACTIVITY','HEALTH','MEDICAL','MEDICATION','VACCINE','VISION','DENTAL','PHYSICAL_EXAM','DEVELOPMENT','LEARNING','REPORT','SYSTEM','SECURITY')), CHECK(level IN ('INFO','NOTICE','WARNING','CRITICAL')),
+ CHECK(privacy_level IN ('PUBLIC','NORMAL','SENSITIVE','HIGHLY_SENSITIVE')),
+ CHECK(status IN ('PENDING','PROCESSING','DISPATCHED','PARTIAL_SUCCESS','FAILED','CANCELLED','EXPIRED')),
+ CHECK(expires_at>scheduled_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE notification_recipient (
+ id BIGINT PRIMARY KEY, notification_event_id BIGINT NOT NULL, user_id BIGINT NOT NULL, child_id BIGINT NULL,
+ recipient_role VARCHAR(32) NULL, recipient_status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+ read_at DATETIME(3) NULL, acknowledged_at DATETIME(3) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_notification_recipient(notification_event_id,user_id),
+ KEY idx_notification_recipient_inbox(user_id,recipient_status,created_at),
+ FOREIGN KEY(notification_event_id) REFERENCES notification_event(id) ON DELETE CASCADE,
+ FOREIGN KEY(user_id) REFERENCES sys_user(id), FOREIGN KEY(child_id) REFERENCES child(id),
+ CHECK(recipient_status IN ('PENDING','DELIVERED','READ','ACKNOWLEDGED','FAILED','SUPPRESSED','EXPIRED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE user_push_subscription (
+ id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, channel VARCHAR(24) NOT NULL DEFAULT 'WEB_PUSH',
+ endpoint VARCHAR(2048) NOT NULL, endpoint_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ p256dh_key VARCHAR(128) NOT NULL, auth_key VARCHAR(64) NOT NULL,
+ user_agent VARCHAR(500) NULL, device_name VARCHAR(100) NULL, browser_name VARCHAR(100) NULL, platform_name VARCHAR(100) NULL,
+ enabled BOOLEAN NOT NULL DEFAULT TRUE, last_success_at DATETIME(3) NULL,last_failure_at DATETIME(3) NULL,
+ failure_count INT NOT NULL DEFAULT 0,created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),last_seen_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_push_endpoint(endpoint_hash), KEY idx_push_user(user_id,enabled),
+ FOREIGN KEY(user_id) REFERENCES sys_user(id), CHECK(channel='WEB_PUSH')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE notification_delivery (
+ id BIGINT PRIMARY KEY, notification_recipient_id BIGINT NOT NULL, channel VARCHAR(24) NOT NULL,
+ subscription_id BIGINT NOT NULL DEFAULT 0, provider_code VARCHAR(64) NOT NULL,
+ delivery_status VARCHAR(24) NOT NULL DEFAULT 'PENDING', attempt_count INT NOT NULL DEFAULT 0,
+ next_attempt_at DATETIME(3) NOT NULL,last_attempt_at DATETIME(3) NULL,delivered_at DATETIME(3) NULL,
+ claim_token CHAR(36) NULL,lease_until DATETIME(3) NULL,aggregation_group CHAR(64) NULL,
+ failure_code VARCHAR(64) NULL,failure_message VARCHAR(200) NULL,external_message_id VARCHAR(200) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_notification_delivery(notification_recipient_id,channel,subscription_id),
+ KEY idx_notification_delivery_queue(delivery_status,next_attempt_at),
+ KEY idx_notification_delivery_lease(delivery_status,lease_until),KEY idx_notification_delivery_group(aggregation_group,delivery_status),
+ FOREIGN KEY(notification_recipient_id) REFERENCES notification_recipient(id) ON DELETE CASCADE,
+ CHECK(channel IN ('IN_APP','WEB_PUSH','EMAIL','SMS','WECHAT','LARK','APP_PUSH')),
+ CHECK(delivery_status IN ('PENDING','DEFERRED','SENDING','SENT','DELIVERED','FAILED','RETRYING','SUPPRESSED','EXPIRED','UNSUBSCRIBED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE user_notification_setting (
+ user_id BIGINT PRIMARY KEY, notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,web_push_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+ quiet_hours_enabled BOOLEAN NOT NULL DEFAULT FALSE,quiet_start_time TIME NULL,quiet_end_time TIME NULL,
+ timezone VARCHAR(64) NULL,critical_override_enabled BOOLEAN NOT NULL DEFAULT FALSE,warning_during_quiet BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), FOREIGN KEY(user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE user_notification_preference (
+ id BIGINT PRIMARY KEY,user_id BIGINT NOT NULL,category VARCHAR(32) NOT NULL,
+ in_app_enabled BOOLEAN NOT NULL DEFAULT TRUE,web_push_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ quiet_hours_enabled BOOLEAN NULL,quiet_start_time TIME NULL,quiet_end_time TIME NULL,timezone VARCHAR(64) NULL,
+ minimum_level VARCHAR(16) NOT NULL DEFAULT 'INFO',created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_notification_preference(user_id,category), FOREIGN KEY(user_id) REFERENCES sys_user(id),CHECK(category IN ('GENERAL','COURSE','PICKUP','DAILY','TASK','GROWTH','NUTRITION','SLEEP','ACTIVITY','HEALTH','MEDICAL','MEDICATION','VACCINE','VISION','DENTAL','PHYSICAL_EXAM','DEVELOPMENT','LEARNING','REPORT','SYSTEM','SECURITY'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE user_child_notification_preference (
+ id BIGINT PRIMARY KEY,user_id BIGINT NOT NULL,child_id BIGINT NOT NULL,category VARCHAR(32) NOT NULL,
+ enabled BOOLEAN NOT NULL DEFAULT TRUE,web_push_enabled BOOLEAN NULL,minimum_level VARCHAR(16) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY uk_child_notification_preference(user_id,child_id,category), FOREIGN KEY(user_id) REFERENCES sys_user(id),
+ FOREIGN KEY(child_id) REFERENCES child(id), CHECK(category IN ('GENERAL','COURSE','PICKUP','DAILY','TASK','GROWTH','NUTRITION','SLEEP','ACTIVITY','HEALTH','MEDICAL','MEDICATION','VACCINE','VISION','DENTAL','PHYSICAL_EXAM','DEVELOPMENT','LEARNING','REPORT','SYSTEM','SECURITY'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Outbox bridge receipts avoid creating a parallel business reminder scheduler.
+CREATE TABLE notification_bridge_cursor (
+ bridge_code VARCHAR(64) PRIMARY KEY, last_id BIGINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO notification_template(id,template_code,category,title_template,body_template,privacy_level,locale,version) VALUES
+(86000,'BUSINESS_ALERT','GENERAL','{{title}}','{{content}}','NORMAL','zh-CN',1),
+(86001,'PUSH_TEST','SYSTEM','浏览器通知测试','这是一条由你主动发起的测试通知。','NORMAL','zh-CN',1),
+(86002,'TASK_AGGREGATE','TASK','待办事项提醒','你有 {{taskCount}} 项事项需要处理，请登录 children-assistantor 查看。','HIGHLY_SENSITIVE','zh-CN',1),
+(86003,'PICKUP_UPDATE','PICKUP','接送状态更新','{{content}}','NORMAL','zh-CN',1);
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES
+(86100,'NOTIFICATION_READ','查看通知投递与审计详情'),(86101,'NOTIFICATION_TEMPLATE_MANAGE','管理通知模板版本');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(86110,1001,86100),(86111,1001,86101),(86112,1002,86100),(86113,1002,86101);
+INSERT INTO schema_version(version,description) VALUES('V031','Notification core event recipient delivery preference and browser subscriptions');
+-- Notification DATETIME defaults must be UTC even when MySQL runs in a local timezone.
+ALTER TABLE notification_template ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE notification_event ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE notification_recipient ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE user_push_subscription ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE notification_delivery ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE user_notification_preference ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE user_child_notification_preference ALTER COLUMN created_at SET DEFAULT (UTC_TIMESTAMP(3)), ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE user_notification_setting ALTER COLUMN updated_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE user_push_subscription ALTER COLUMN last_seen_at SET DEFAULT (UTC_TIMESTAMP(3));
+ALTER TABLE notification_event MODIFY dedup_key VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL;
+ALTER TABLE user_notification_preference ADD CONSTRAINT chk_notification_minimum_level CHECK (minimum_level IN ('INFO','NOTICE','WARNING','CRITICAL'));
+ALTER TABLE user_child_notification_preference ADD CONSTRAINT chk_notification_child_minimum_level CHECK (minimum_level IS NULL OR minimum_level IN ('INFO','NOTICE','WARNING','CRITICAL'));
+INSERT INTO schema_version(version,description) VALUES('V032','Notification UTC defaults and exact deduplication keys');
+-- Reports are immutable presentation snapshots, never domain sources. All job timestamps are UTC.
+CREATE TABLE report_template (
+ id BIGINT PRIMARY KEY,template_code VARCHAR(64) NOT NULL,report_type VARCHAR(32) NOT NULL,locale VARCHAR(16) NOT NULL DEFAULT 'zh-CN',
+ version INT NOT NULL,name VARCHAR(200) NOT NULL,enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ UNIQUE KEY uk_report_template(template_code,locale,version),CHECK(version>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE report_template_section (
+ id BIGINT PRIMARY KEY,report_template_id BIGINT NOT NULL,section_type VARCHAR(32) NOT NULL,section_order INT NOT NULL,
+ enabled BOOLEAN NOT NULL DEFAULT TRUE,title_template VARCHAR(200) NOT NULL,summary_template VARCHAR(1000) NULL,configuration_json JSON NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ UNIQUE KEY uk_report_template_section(report_template_id,section_type),FOREIGN KEY(report_template_id) REFERENCES report_template(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE child_report_setting (
+ id BIGINT PRIMARY KEY,child_id BIGINT NOT NULL UNIQUE,daily_enabled BOOLEAN NOT NULL DEFAULT FALSE,daily_generate_time TIME NOT NULL DEFAULT '20:30:00',
+ weekly_enabled BOOLEAN NOT NULL DEFAULT FALSE,week_start_day INT NOT NULL DEFAULT 1,weekly_generate_day INT NOT NULL DEFAULT 7,weekly_generate_time TIME NOT NULL DEFAULT '20:30:00',
+ monthly_enabled BOOLEAN NOT NULL DEFAULT FALSE,monthly_generate_day INT NOT NULL DEFAULT 1,monthly_generate_time TIME NOT NULL DEFAULT '08:00:00',
+ annual_enabled BOOLEAN NOT NULL DEFAULT FALSE,preferred_locale VARCHAR(16) NOT NULL DEFAULT 'zh-CN',timezone_override VARCHAR(64) NULL,
+ notification_enabled BOOLEAN NOT NULL DEFAULT TRUE,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ FOREIGN KEY(child_id) REFERENCES child(id),CHECK(week_start_day BETWEEN 1 AND 7),CHECK(weekly_generate_day BETWEEN 1 AND 7),CHECK(monthly_generate_day BETWEEN 1 AND 28)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE child_report (
+ id BIGINT PRIMARY KEY,child_id BIGINT NOT NULL,report_type VARCHAR(32) NOT NULL,title VARCHAR(300) NOT NULL,
+ period_start DATE NOT NULL,period_end DATE NOT NULL,timezone VARCHAR(64) NOT NULL,generation_type VARCHAR(32) NOT NULL,
+ template_code VARCHAR(64) NOT NULL,template_version INT NOT NULL,template_id BIGINT NOT NULL,
+ report_status VARCHAR(24) NOT NULL DEFAULT 'PENDING',data_coverage_percent DECIMAL(5,2) NULL,generated_at DATETIME(3) NULL,generated_by BIGINT NOT NULL,
+ logical_report_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,revision_number INT NOT NULL,previous_report_id BIGINT NULL,
+ requested_sections JSON NOT NULL,source_id BIGINT NULL,notify_enabled BOOLEAN NOT NULL DEFAULT TRUE,notification_sent BOOLEAN NOT NULL DEFAULT FALSE,
+ error_code VARCHAR(64) NULL,error_message VARCHAR(300) NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ UNIQUE KEY uk_report_revision(logical_report_key,revision_number),KEY idx_report_period(child_id,report_type,period_start),KEY idx_report_child(child_id,created_at),KEY idx_report_status(report_status,created_at),
+ FOREIGN KEY(child_id) REFERENCES child(id),FOREIGN KEY(template_id) REFERENCES report_template(id),FOREIGN KEY(previous_report_id) REFERENCES child_report(id),
+ CHECK(period_end>=period_start),CHECK(revision_number>0),CHECK(report_status IN ('PENDING','GENERATING','READY','PARTIAL','FAILED','ARCHIVED','CANCELLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE child_report_snapshot (
+ id BIGINT PRIMARY KEY,report_id BIGINT NOT NULL UNIQUE,schema_version INT NOT NULL,data_version VARCHAR(64) NOT NULL,
+ snapshot_hash CHAR(64) NOT NULL,snapshot_json JSON NOT NULL,generated_at DATETIME(3) NOT NULL,created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ FOREIGN KEY(report_id) REFERENCES child_report(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE child_report_section (
+ id BIGINT PRIMARY KEY,report_id BIGINT NOT NULL,section_type VARCHAR(32) NOT NULL,section_order INT NOT NULL,title VARCHAR(200) NOT NULL,
+ summary_text TEXT NULL,content_json JSON NOT NULL,data_coverage_percent DECIMAL(5,2) NULL,data_quality_level VARCHAR(24) NOT NULL,status VARCHAR(24) NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ UNIQUE KEY uk_report_section(report_id,section_type),KEY idx_report_section_order(report_id,section_order),FOREIGN KEY(report_id) REFERENCES child_report(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE report_generation_job (
+ id BIGINT PRIMARY KEY,report_id BIGINT NOT NULL UNIQUE,job_status VARCHAR(24) NOT NULL DEFAULT 'PENDING',attempt_count INT NOT NULL DEFAULT 0,
+ next_attempt_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),claim_token CHAR(36) NULL,lease_until DATETIME(3) NULL,
+ started_at DATETIME(3) NULL,completed_at DATETIME(3) NULL,error_code VARCHAR(64) NULL,error_message VARCHAR(300) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),updated_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+ KEY idx_report_job(job_status,next_attempt_at),KEY idx_report_job_lease(job_status,lease_until),FOREIGN KEY(report_id) REFERENCES child_report(id),
+ CHECK(job_status IN ('PENDING','RUNNING','SUCCESS','FAILED','RETRYING','CANCELLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE report_artifact (
+ id BIGINT PRIMARY KEY,report_id BIGINT NOT NULL,artifact_type VARCHAR(16) NOT NULL,permission_fingerprint CHAR(64) NOT NULL,
+ storage_key VARCHAR(300) NOT NULL,mime_type VARCHAR(100) NOT NULL,file_size BIGINT NOT NULL,checksum CHAR(64) NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),UNIQUE KEY uk_report_artifact(report_id,artifact_type,permission_fingerprint),
+ FOREIGN KEY(report_id) REFERENCES child_report(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87000,'DAILY_V1','DAILY',1,'DAILY 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87001,'WEEKLY_V1','WEEKLY',1,'WEEKLY 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87002,'MONTHLY_V1','MONTHLY',1,'MONTHLY 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87003,'QUARTERLY_V1','QUARTERLY',1,'QUARTERLY 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87004,'ANNUAL_V1','ANNUAL',1,'ANNUAL 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87005,'CUSTOM_RANGE_V1','CUSTOM_RANGE',1,'CUSTOM_RANGE 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87006,'HEALTH_EPISODE_V1','HEALTH_EPISODE',1,'HEALTH_EPISODE 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87007,'MEDICAL_VISIT_V1','MEDICAL_VISIT',1,'MEDICAL_VISIT 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87008,'GROWTH_V1','GROWTH',1,'GROWTH 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87009,'NUTRITION_V1','NUTRITION',1,'NUTRITION 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87010,'SLEEP_V1','SLEEP',1,'SLEEP 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87011,'ACTIVITY_V1','ACTIVITY',1,'ACTIVITY 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87012,'PREVENTIVE_CARE_V1','PREVENTIVE_CARE',1,'PREVENTIVE_CARE 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87013,'DEVELOPMENT_V1','DEVELOPMENT',1,'DEVELOPMENT 确定性报告');
+INSERT INTO report_template(id,template_code,report_type,version,name) VALUES(87014,'COMPREHENSIVE_V1','COMPREHENSIVE',1,'COMPREHENSIVE 确定性报告');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88000,87000,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88001,87000,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88002,87000,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88003,87000,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88004,87000,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88005,87000,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88006,87000,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88007,87000,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88008,87000,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88009,87000,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88010,87000,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88011,87000,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88012,87000,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88013,87000,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88014,87000,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88015,87000,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88016,87000,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88017,87000,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88018,87000,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88019,87000,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88020,87000,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88021,87000,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88022,87000,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88023,87000,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88100,87001,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88101,87001,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88102,87001,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88103,87001,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88104,87001,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88105,87001,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88106,87001,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88107,87001,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88108,87001,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88109,87001,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88110,87001,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88111,87001,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88112,87001,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88113,87001,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88114,87001,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88115,87001,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88116,87001,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88117,87001,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88118,87001,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88119,87001,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88120,87001,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88121,87001,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88122,87001,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88123,87001,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88200,87002,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88201,87002,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88202,87002,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88203,87002,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88204,87002,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88205,87002,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88206,87002,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88207,87002,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88208,87002,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88209,87002,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88210,87002,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88211,87002,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88212,87002,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88213,87002,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88214,87002,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88215,87002,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88216,87002,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88217,87002,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88218,87002,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88219,87002,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88220,87002,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88221,87002,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88222,87002,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88223,87002,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88300,87003,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88301,87003,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88302,87003,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88303,87003,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88304,87003,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88305,87003,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88306,87003,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88307,87003,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88308,87003,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88309,87003,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88310,87003,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88311,87003,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88312,87003,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88313,87003,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88314,87003,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88315,87003,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88316,87003,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88317,87003,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88318,87003,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88319,87003,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88320,87003,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88321,87003,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88322,87003,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88323,87003,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88400,87004,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88401,87004,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88402,87004,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88403,87004,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88404,87004,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88405,87004,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88406,87004,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88407,87004,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88408,87004,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88409,87004,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88410,87004,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88411,87004,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88412,87004,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88413,87004,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88414,87004,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88415,87004,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88416,87004,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88417,87004,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88418,87004,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88419,87004,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88420,87004,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88421,87004,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88422,87004,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88423,87004,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88500,87005,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88501,87005,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88502,87005,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88503,87005,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88504,87005,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88505,87005,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88506,87005,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88507,87005,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88508,87005,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88509,87005,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88510,87005,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88511,87005,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88512,87005,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88513,87005,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88514,87005,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88515,87005,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88516,87005,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88517,87005,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88518,87005,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88519,87005,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88520,87005,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88521,87005,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88522,87005,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88523,87005,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88600,87006,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88601,87006,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88602,87006,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88603,87006,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88604,87006,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88605,87006,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88606,87006,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88607,87006,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88608,87006,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88609,87006,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88610,87006,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88611,87006,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88612,87006,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88613,87006,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88614,87006,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88615,87006,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88616,87006,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88617,87006,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88618,87006,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88619,87006,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88620,87006,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88621,87006,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88622,87006,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88623,87006,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88700,87007,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88701,87007,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88702,87007,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88703,87007,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88704,87007,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88705,87007,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88706,87007,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88707,87007,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88708,87007,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88709,87007,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88710,87007,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88711,87007,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88712,87007,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88713,87007,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88714,87007,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88715,87007,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88716,87007,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88717,87007,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88718,87007,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88719,87007,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88720,87007,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88721,87007,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88722,87007,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88723,87007,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88800,87008,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88801,87008,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88802,87008,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88803,87008,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88804,87008,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88805,87008,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88806,87008,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88807,87008,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88808,87008,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88809,87008,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88810,87008,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88811,87008,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88812,87008,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88813,87008,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88814,87008,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88815,87008,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88816,87008,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88817,87008,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88818,87008,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88819,87008,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88820,87008,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88821,87008,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88822,87008,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88823,87008,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88900,87009,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88901,87009,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88902,87009,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88903,87009,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88904,87009,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88905,87009,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88906,87009,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88907,87009,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88908,87009,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88909,87009,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88910,87009,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88911,87009,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88912,87009,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88913,87009,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88914,87009,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88915,87009,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88916,87009,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88917,87009,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88918,87009,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88919,87009,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88920,87009,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88921,87009,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88922,87009,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(88923,87009,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89000,87010,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89001,87010,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89002,87010,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89003,87010,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89004,87010,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89005,87010,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89006,87010,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89007,87010,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89008,87010,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89009,87010,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89010,87010,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89011,87010,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89012,87010,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89013,87010,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89014,87010,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89015,87010,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89016,87010,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89017,87010,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89018,87010,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89019,87010,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89020,87010,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89021,87010,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89022,87010,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89023,87010,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89100,87011,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89101,87011,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89102,87011,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89103,87011,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89104,87011,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89105,87011,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89106,87011,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89107,87011,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89108,87011,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89109,87011,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89110,87011,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89111,87011,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89112,87011,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89113,87011,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89114,87011,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89115,87011,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89116,87011,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89117,87011,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89118,87011,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89119,87011,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89120,87011,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89121,87011,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89122,87011,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89123,87011,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89200,87012,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89201,87012,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89202,87012,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89203,87012,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89204,87012,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89205,87012,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89206,87012,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89207,87012,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89208,87012,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89209,87012,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89210,87012,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89211,87012,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89212,87012,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89213,87012,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89214,87012,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89215,87012,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89216,87012,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89217,87012,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89218,87012,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89219,87012,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89220,87012,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89221,87012,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89222,87012,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89223,87012,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89300,87013,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89301,87013,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89302,87013,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89303,87013,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89304,87013,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89305,87013,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89306,87013,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89307,87013,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89308,87013,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89309,87013,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89310,87013,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89311,87013,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89312,87013,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89313,87013,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89314,87013,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89315,87013,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89316,87013,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89317,87013,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89318,87013,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89319,87013,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89320,87013,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89321,87013,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89322,87013,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89323,87013,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89400,87014,'OVERVIEW',0,'OVERVIEW','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89401,87014,'GROWTH',1,'GROWTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89402,87014,'NUTRITION',2,'NUTRITION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89403,87014,'MEALS',3,'MEALS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89404,87014,'SLEEP',4,'SLEEP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89405,87014,'ACTIVITY',5,'ACTIVITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89406,87014,'SCREEN',6,'SCREEN','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89407,87014,'HEALTH',7,'HEALTH','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89408,87014,'MEDICAL',8,'MEDICAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89409,87014,'MEDICATION',9,'MEDICATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89410,87014,'PREVENTIVE',10,'PREVENTIVE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89411,87014,'VACCINATION',11,'VACCINATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89412,87014,'VISION',12,'VISION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89413,87014,'DENTAL',13,'DENTAL','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89414,87014,'DEVELOPMENT',14,'DEVELOPMENT','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89415,87014,'BEHAVIOR',15,'BEHAVIOR','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89416,87014,'LEARNING',16,'LEARNING','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89417,87014,'COURSE',17,'COURSE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89418,87014,'PICKUP',18,'PICKUP','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89419,87014,'ALERTS',19,'ALERTS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89420,87014,'TASKS',20,'TASKS','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89421,87014,'TIMELINE',21,'TIMELINE','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89422,87014,'DATA_QUALITY',22,'DATA_QUALITY','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO report_template_section(id,report_template_id,section_type,section_order,title_template,summary_template) VALUES(89423,87014,'RECOMMENDATION',23,'RECOMMENDATION','记录样本：{{sampleCount}}；{{coverageText}}。');
+INSERT INTO notification_template(id,template_code,category,title_template,body_template,privacy_level,locale,version) VALUES(87999,'REPORT_READY','REPORT','成长报告已生成','一份新的成长报告已准备好，请登录查看。','HIGHLY_SENSITIVE','zh-CN',1);
+INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(89900,'REPORT_ADMIN_READ','查看报告任务'),(89901,'REPORT_TEMPLATE_MANAGE','管理报告模板'),(89902,'REPORT_BODY_READ','审计查看报告正文');
+INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(89910,1001,89900),(89911,1001,89901),(89912,1001,89902),(89913,1002,89900),(89914,1002,89901);
+INSERT INTO schema_version(version,description) VALUES('V033','Reports immutable snapshots revisions jobs templates and artifacts');

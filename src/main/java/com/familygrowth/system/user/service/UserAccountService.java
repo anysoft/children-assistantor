@@ -26,6 +26,11 @@ public class UserAccountService {
         return mapper.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getFeishuOpenId, openId).last("LIMIT 1"));
     }
     public Set<String> roles(long userId) { return Set.copyOf(mapper.selectRoleCodes(userId)); }
+    public Set<String> authorities(long userId) {
+        Set<String> result = new HashSet<>(mapper.selectRoleCodes(userId));
+        result.addAll(mapper.selectPermissionCodes(userId));
+        return Set.copyOf(result);
+    }
     public CurrentUser principal(long userId) {
         SysUser user = get(userId);
         if (!"ACTIVE".equals(user.getStatus())) throw new UnauthorizedException("账号已停用");

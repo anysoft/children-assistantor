@@ -24,6 +24,7 @@ public class GrowthAnalysisService {
   boolean create=a==null;
   if(create)a=new GrowthAnalysis();
   a.setGrowthRecordId(record.getId());a.setChildId(child.getId());a.setStandardCode(code);a.setAgeMonths(age.totalMonths());
+  a.setStandardVersion(null);a.setSource(null);
   a.setHeightZScore(null);a.setHeightPercentile(null);a.setWeightZScore(null);a.setWeightPercentile(null);a.setBmiZScore(null);a.setBmiPercentile(null);
   var notes=new ArrayList<String>();int supported=0;
   for(var metric: new GrowthMetric[]{GrowthMetric.HEIGHT_FOR_AGE,GrowthMetric.WEIGHT_FOR_AGE,GrowthMetric.BMI_FOR_AGE}) {

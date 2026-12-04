@@ -43,15 +43,41 @@ public class AlertService {
         var ms=members.selectList(new LambdaQueryWrapper<ChildMember>().eq(ChildMember::getUserId,userId).eq(ChildMember::getStatus,"ACTIVE"));
         ms=ms.stream().filter(m->permissions.can(m.getMemberRole(),ChildAction.VIEW_ALERT)).toList();
         if(ms.isEmpty()) return new PageResponse<>(List.of(),0,page,size,0);
+        var preventiveChildren=ms.stream().filter(m->permissions.can(m.getMemberRole(),ChildAction.VIEW_VACCINE)).map(ChildMember::getChildId).toList();
         return PageResponse.of(mapper.selectPage(Page.of(page,Math.min(size,100)),new LambdaQueryWrapper<AlertEvent>()
                 .in(AlertEvent::getChildId,ms.stream().map(ChildMember::getChildId).toList())
+                .and(q->{q.notIn(AlertEvent::getSourceType,java.util.List.of(com.familygrowth.alert.enums.SourceType.PREVENTIVE,com.familygrowth.alert.enums.SourceType.DEVELOPMENT));if(!preventiveChildren.isEmpty())q.or().in(AlertEvent::getChildId,preventiveChildren);})
                 .eq(status!=null,AlertEvent::getEventStatus,status).orderByDesc(AlertEvent::getScheduledAt)));
     }
-    public PageResponse<AlertEvent> listChild(long childId,AlertEventStatus status,long page,long size) { permissions.require(childId,ChildAction.VIEW_ALERT); return list(childId,status,page,size); }
-    public PageResponse<AlertEvent> listChildAs(long userId,long childId,AlertEventStatus status,long page,long size) { permissions.require(userId,childId,ChildAction.VIEW_ALERT); return list(childId,status,page,size); }
+    public PageResponse<AlertEvent> listChild(long childId,AlertEventStatus status,long page,long size) { var member=permissions.require(childId,ChildAction.VIEW_ALERT); return listFamily(childId,status,page,size,permissions.can(member.getMemberRole(),ChildAction.VIEW_VACCINE)); }
+    public PageResponse<AlertEvent> listChildAs(long userId,long childId,AlertEventStatus status,long page,long size) { var member=permissions.require(userId,childId,ChildAction.VIEW_ALERT); return listFamily(childId,status,page,size,permissions.can(member.getMemberRole(),ChildAction.VIEW_VACCINE)); }
+    private PageResponse<AlertEvent> listFamily(long childId,AlertEventStatus status,long page,long size,boolean preventive) {
+        return PageResponse.of(mapper.selectPage(Page.of(page,Math.min(size,100)),new LambdaQueryWrapper<AlertEvent>()
+                .eq(AlertEvent::getChildId,childId).eq(status!=null,AlertEvent::getEventStatus,status)
+                .notIn(!preventive,AlertEvent::getSourceType,java.util.List.of(com.familygrowth.alert.enums.SourceType.PREVENTIVE,com.familygrowth.alert.enums.SourceType.DEVELOPMENT)).orderByDesc(AlertEvent::getScheduledAt)));
+    }
     public AlertEvent get(long id) { AlertEvent e=mapper.selectById(id); if(e==null) throw new ResourceNotFoundException("告警",id); return e; }
-    @Transactional public AlertEvent acknowledge(long id) { AlertEvent e=get(id); permissions.require(e.getChildId(),ChildAction.VIEW_ALERT); return acknowledgeAuthorized(e); }
-    @Transactional public AlertEvent acknowledgeAs(long userId,long id) { AlertEvent e=get(id); permissions.require(userId,e.getChildId(),ChildAction.VIEW_ALERT); return acknowledgeAuthorized(e); }
+    @Transactional public AlertEvent acknowledge(long id) { AlertEvent e=get(id); permissions.require(e.getChildId(),ChildAction.ACK_ALERT); return acknowledgeAuthorized(e); }
+    @Transactional public AlertEvent acknowledgeAs(long userId,long id) { AlertEvent e=get(id); permissions.require(userId,e.getChildId(),ChildAction.ACK_ALERT); return acknowledgeAuthorized(e); }
     private AlertEvent acknowledgeAuthorized(AlertEvent e) { if(e.getEventStatus()!=AlertEventStatus.ACKNOWLEDGED){e.setEventStatus(AlertEventStatus.ACKNOWLEDGED);e.setAcknowledgedAt(LocalDateTime.now());mapper.updateById(e);audit.record("ACKNOWLEDGE","ALERT_EVENT",e.getId(),e.getChildId(),"status=ACKNOWLEDGED");} return e; }
-    public boolean createAndNotify(AlertEvent e) { try{e.setEventStatus(AlertEventStatus.TRIGGERED);e.setTriggeredAt(LocalDateTime.now());e.setStatus("ACTIVE");mapper.insert(e);}catch(DuplicateKeyException duplicate){log.debug("duplicate alert ignored dedupKey={}",e.getDedupKey());return false;}if(e.getAlertLevel()==com.familygrowth.alert.enums.AlertLevel.WARNING||e.getAlertLevel()==com.familygrowth.alert.enums.AlertLevel.CRITICAL)timeline.upsert(e.getChildId(),TimelineEventType.ALERT,e.getTitle(),e.getContent(),"ALERT_EVENT",e.getId(),e.getAlertLevel(),TimelineVisibility.GUARDIAN_ONLY,"alert:"+e.getId(),null);for(NotificationSender sender:senders){try{sender.send(e);}catch(Exception ex){log.error("notification failed channel={} alertEventId={}",sender.channel(),e.getId(),ex);}}return true; }
+    public boolean createAndNotify(AlertEvent e) {
+        e.setEventStatus(AlertEventStatus.TRIGGERED);e.setTriggeredAt(LocalDateTime.now());e.setStatus("ACTIVE");
+        try { mapper.insert(e); }
+        catch(DuplicateKeyException duplicate) {
+            if(e.getSourceType()==null || !java.util.Set.of(com.familygrowth.alert.enums.SourceType.PREVENTIVE,com.familygrowth.alert.enums.SourceType.DEVELOPMENT).contains(e.getSourceType())) return false;
+            var existing=mapper.selectOne(new LambdaQueryWrapper<AlertEvent>().eq(AlertEvent::getDedupKey,e.getDedupKey()));
+            if(existing==null) return false;
+            // A removed actual record can make the same reminder relevant again. Never undo user acknowledgment.
+            int reopened=mapper.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<AlertEvent>()
+                    .eq(AlertEvent::getId,existing.getId()).eq(AlertEvent::getEventStatus,AlertEventStatus.CANCELLED)
+                    .set(AlertEvent::getEventStatus,AlertEventStatus.TRIGGERED).set(AlertEvent::getTriggeredAt,e.getTriggeredAt())
+                    .set(AlertEvent::getAlertType,e.getAlertType()).set(AlertEvent::getScheduledAt,e.getScheduledAt()));
+            if(reopened==0) return false;
+            e.setId(existing.getId());
+        }
+        if(e.getAlertLevel()==com.familygrowth.alert.enums.AlertLevel.WARNING||e.getAlertLevel()==com.familygrowth.alert.enums.AlertLevel.CRITICAL)
+            timeline.upsert(e.getChildId(),TimelineEventType.ALERT,e.getTitle(),e.getContent(),"ALERT_EVENT",e.getId(),e.getAlertLevel(),TimelineVisibility.GUARDIAN_ONLY,"alert:"+e.getId(),null);
+        for(NotificationSender sender:senders)try{sender.send(e);}catch(Exception ex){log.error("notification failed channel={} alertEventId={}",sender.channel(),e.getId(),ex);}
+        return true;
+    }
 }

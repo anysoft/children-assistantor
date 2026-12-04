@@ -23,14 +23,24 @@ public class DailyReminderScheduler {
     private final ChildTimeService time;
     private final DailyRecordService records;
     private final AlertService alerts;
+    private final com.familygrowth.sleep.service.SleepTargetReminderService sleep;
+    private final com.familygrowth.activity.service.ActivityReminderService activity;
+    private final com.familygrowth.preventive.service.PreventiveReminderService preventive;
+    private final com.familygrowth.development.service.DevelopmentReminderService development;
 
     @Scheduled(cron="${children-assistantor.daily.reminder-cron:0 * * * * *}")
     public void remind() {
+        // A domain-wide scan failure must not suppress other domains or Daily reminders.
+        try { sleep.scan(); } catch(Exception ex) { log.error("Sleep reminder scan failed",ex); }
+        try { activity.scan(); } catch(Exception ex) { log.error("Activity reminder scan failed",ex); }
+        try { preventive.scan(); } catch(Exception ex) { log.error("Preventive reminder scan failed",ex); }
+        try { development.scan(); } catch(Exception ex) { log.error("Development reminder scan failed",ex); }
         long cursor=0;
         while(true) {
             var batch=settings.selectList(new LambdaQueryWrapper<ChildDailySetting>()
                     .eq(ChildDailySetting::getDailyCheckinEnabled,true)
-                    .eq(ChildDailySetting::getDailyCheckinReminderEnabled,true)
+                    .and(q->q.eq(ChildDailySetting::getDailyCheckinReminderEnabled,true)
+                            .or().eq(ChildDailySetting::getMissingDataAlertEnabled,true))
                     .eq(ChildDailySetting::getStatus,"ACTIVE")
                     .gt(ChildDailySetting::getId,cursor).orderByAsc(ChildDailySetting::getId).last("LIMIT 200"));
             if(batch.isEmpty())break;
@@ -55,9 +65,9 @@ public class DailyReminderScheduler {
         var now=time.zonedNow(setting.getChildId());
         if(setting.getDailyCheckinRemindTime()==null||now.toLocalTime().isBefore(setting.getDailyCheckinRemindTime()))return;
         var record=records.find(setting.getChildId(),now.toLocalDate());
-        if(record==null) {
+        if(record==null&&Boolean.TRUE.equals(setting.getDailyCheckinReminderEnabled())) {
             send(setting.getChildId(),setting.getId(),now,AlertType.DAILY_CHECKIN_REMINDER,"今天还没有完成孩子的日常记录。");
-        } else if(Boolean.TRUE.equals(setting.getMissingDataAlertEnabled())&&!"COMPLETED".equals(record.getRecordStatus())) {
+        } else if(record!=null&&Boolean.TRUE.equals(setting.getMissingDataAlertEnabled())&&!"COMPLETED".equals(record.getRecordStatus())) {
             int missing=missing(record);
             if(missing>0)send(setting.getChildId(),setting.getId(),now,AlertType.DAILY_RECORD_INCOMPLETE,"今天还有 "+missing+" 项核心日常记录未填写，可打开每日记录继续补充。");
         }

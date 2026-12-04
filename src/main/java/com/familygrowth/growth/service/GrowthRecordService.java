@@ -3,6 +3,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.familygrowth.alert.entity.AlertEvent;
 import com.familygrowth.alert.enums.*;
+import com.familygrowth.alert.mapper.AlertEventMapper;
 import com.familygrowth.alert.service.AlertService;
 import com.familygrowth.children.entity.Child;
 import com.familygrowth.children.mapper.ChildMapper;
@@ -31,6 +32,7 @@ public class GrowthRecordService {
  private final ChildTimeService time;private final ChildAgeCalculator ages;private final GrowthCalculator calculator;
  private final GrowthAnalysisService analyses;private final GrowthTrendService trends;private final GrowthProperties properties;
  private final TimelineService timeline;private final GrowthRuleEngine rules;private final AlertService alerts;private final AuditService audit;
+ private final AlertEventMapper alertEvents;
  public GrowthRecord get(long id){var r=required(id);permissions.require(r.getChildId(),ChildAction.VIEW_GROWTH);return r;}
  private GrowthRecord required(long id){var r=mapper.selectById(id);if(r==null)throw new ResourceNotFoundException("生长记录",id);return r;}
  private Child child(long id){var c=children.selectById(id);if(c==null)throw new ResourceNotFoundException("儿童",id);return c;}
@@ -53,7 +55,7 @@ public class GrowthRecordService {
  @Transactional public GrowthAnalysis analysis(long id,GrowthStandardCode code){var r=get(id);return analyses.recalculate(child(r.getChildId()),r,code==null?properties.getDefaultStandard():code);}
  @Transactional public GrowthAnalysis adminAnalysis(long id,GrowthStandardCode code){var r=required(id);audit.record("ADMIN_READ","GROWTH_ANALYSIS",id,r.getChildId(),null);return analyses.recalculate(child(r.getChildId()),r,code==null?properties.getDefaultStandard():code);}
  public record Point(GrowthRecord record,ChildAge age,GrowthAnalysis analysis) {}
- public record Summary(GrowthRecord latest,ChildAge age,GrowthAnalysis analysis,GrowthTrendService.Trend trend,GrowthStandardCode standardCode) {}
+ public record Summary(GrowthRecord latest,ChildAge age,GrowthAnalysis analysis,GrowthTrendService.Trend trend,GrowthStandardCode standardCode,long activeAlertCount,AlertEvent latestAlert) {}
  @Transactional public List<Point> trend(long childId,LocalDate from,LocalDate to,GrowthStandardCode code){
   permissions.require(childId,ChildAction.VIEW_GROWTH);var c=child(childId);var standard=code==null?properties.getDefaultStandard():code;
   return trends.dailyLatest(mapper.selectList(query(childId,from,to))).stream().map(r->new Point(r,ages.calculate(c.getBirthday(),r.getMeasurementDate()),analyses.recalculate(c,r,standard))).toList();
@@ -61,7 +63,9 @@ public class GrowthRecordService {
  @Transactional public Summary summary(long childId,GrowthStandardCode code){
   permissions.require(childId,ChildAction.VIEW_GROWTH);var c=child(childId);var standard=code==null?properties.getDefaultStandard():code;
   var trend=trends.calculate(mapper.selectList(query(childId,null,null)));var r=trend.latest();
-  return new Summary(r,r==null?null:ages.calculate(c.getBirthday(),r.getMeasurementDate()),r==null?null:analyses.recalculate(c,r,standard),trend,standard);
+  long activeAlertCount=alertEvents.selectCount(new LambdaQueryWrapper<AlertEvent>().eq(AlertEvent::getChildId,childId).eq(AlertEvent::getSourceType,SourceType.GROWTH_RECORD).eq(AlertEvent::getEventStatus,AlertEventStatus.TRIGGERED));
+  AlertEvent latestAlert=alertEvents.selectOne(new LambdaQueryWrapper<AlertEvent>().eq(AlertEvent::getChildId,childId).eq(AlertEvent::getSourceType,SourceType.GROWTH_RECORD).orderByDesc(AlertEvent::getScheduledAt).orderByDesc(AlertEvent::getId).last("LIMIT 1"));
+  return new Summary(r,r==null?null:ages.calculate(c.getBirthday(),r.getMeasurementDate()),r==null?null:analyses.recalculate(c,r,standard),trend,standard,activeAlertCount,latestAlert);
  }
  private void saved(Child c,GrowthRecord r,String action){
   audit.record(action,"GROWTH_RECORD",r.getId(),c.getId(),"measurementDate="+r.getMeasurementDate());

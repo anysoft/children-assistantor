@@ -1,0 +1,76 @@
+import {test,expect} from '@playwright/test'
+// Keep local time around noon so a completed 06:30 sleep is never in the future.
+const offset=12-new Date().getUTCHours()
+const fixtureZone='Etc/GMT'+(offset>=0?'-':'+')+Math.abs(offset)
+test('Admin Sleep search requires explicit child and does not expose health on overview',async({page,request})=>{
+ const backend=process.env.API_TEST_URL||'http://localhost:18080'
+ test.skip(!process.env.E2E_ADMIN_USERNAME||!process.env.E2E_ADMIN_PASSWORD,'Isolated administrator credentials required')
+ const response=await request.post(backend+'/api/v1/auth/login',{data:{username:process.env.E2E_ADMIN_USERNAME,password:process.env.E2E_ADMIN_PASSWORD}})
+ expect(response.ok()).toBeTruthy();const session=(await response.json()).data
+ const headers={Authorization:'Bearer '+session.accessToken}
+ const created=await request.post(backend+'/api/v1/children',{headers,data:{name:'管理查询睡眠样本',gender:'MALE',birthday:'2019-01-01',timezone:fixtureZone}})
+ expect(created.ok()).toBeTruthy();const child=(await created.json()).data
+ const current=(await(await request.get(backend+'/api/v1/children/'+child.id+'/sleep/today',{headers})).json()).data
+ const d=new Date(current.childLocalDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);const yesterday=d.toISOString().slice(0,10)
+ const saved=await request.post(backend+'/api/v1/children/'+child.id+'/sleep-sessions/quick',{headers,data:{sleepType:'NIGHT_SLEEP',sleepOnsetAt:yesterday+'T21:30:00',wakeUpAt:current.childLocalDate+'T06:30:00'}})
+ expect(saved.ok(),await saved.text()).toBeTruthy()
+ await page.addInitScript(session=>{localStorage.setItem('accessToken',session.accessToken);localStorage.setItem('refreshToken',session.refreshToken)},session)
+ await page.goto('/admin')
+ await expect(page.getByText('管理查询睡眠样本',{exact:true})).toHaveCount(0)
+ await page.goto('/admin/sleep-records')
+ await expect(page.locator('.el-table__body-wrapper tbody tr')).toHaveCount(0)
+ await page.getByPlaceholder('儿童 ID（必填）').fill(child.id)
+ await page.getByRole('button',{name:'查询',exact:true}).click()
+ await expect(page.locator('.el-table__body-wrapper').getByText('9小时0分钟',{exact:true})).toBeVisible()
+})
+test('Sleep quick entry, awakening, charts, settings and Daily source protection',async({page,request},info)=>{
+ const backend=process.env.API_TEST_URL||'http://localhost:18080'
+ async function call(path:string,token?:string,data?:object,method='GET'){
+  const r=await request.fetch(backend+path,{method,headers:token?{Authorization:'Bearer '+token}:{},data});expect(r.ok(),await r.text()).toBeTruthy();return (await r.json()).data
+ }
+ const session=await call('/api/v1/auth/register',undefined,{username:'sleep-'+Date.now()+'-'+info.project.name,password:'Acceptance-Only-2026!',nickname:'睡眠家长'},'POST')
+ const child=await call('/api/v1/children',session.accessToken,{name:'睡眠宝宝',birthday:'2019-01-01',gender:'FEMALE',timezone:fixtureZone},'POST')
+ const base='/api/v1/children/'+child.id
+ const current=await call(base+'/sleep/today',session.accessToken)
+ const d=new Date(current.childLocalDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);const yesterday=d.toISOString().slice(0,10)
+ await page.addInitScript(({session,id})=>{localStorage.setItem('accessToken',session.accessToken);localStorage.setItem('refreshToken',session.refreshToken);localStorage.setItem('currentChildId',id)},{session,id:child.id})
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('/app/children/'+child.id+'/sleep')
+ await page.getByRole('button',{name:'记录昨晚睡眠',exact:true}).click()
+ let dialog=page.getByRole('dialog')
+ await expect(dialog.locator('input[type=datetime-local]')).toHaveCount(2)
+ await expect(dialog.getByLabel('入睡时间',{exact:true})).toHaveValue(yesterday+'T21:30')
+ await dialog.getByRole('button',{name:'保存睡眠',exact:true}).click()
+ await expect(dialog).not.toBeVisible()
+ await expect(page.locator('.cards').getByText('9小时0分钟',{exact:true}).first()).toBeVisible()
+ await expect(page.locator('.sleep-chart canvas')).toHaveCount(3)
+ await page.getByRole('button',{name:'编辑',exact:true}).first().click()
+ dialog=page.getByRole('dialog')
+ await expect(dialog.getByText('夜醒记录',{exact:true})).toBeVisible()
+ await dialog.getByRole('spinbutton').fill('15')
+ await dialog.getByRole('button',{name:'添加夜醒',exact:true}).click()
+ await expect(dialog.getByText(/实际睡眠 8小时45分钟/)).toBeVisible()
+ await dialog.getByRole('button',{name:'关闭',exact:true}).click()
+ await page.getByText('30天',{exact:true}).click()
+ await expect(page.getByText(/有效 1 \/ 30 天/)).toBeVisible()
+ await page.screenshot({path:info.outputPath('sleep.png'),fullPage:true})
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBeTruthy()
+ await page.goto('/app/children/'+child.id+'/sleep/settings')
+  await expect(page.getByRole('heading',{name:'年龄参考（不是家庭目标）'})).toBeVisible()
+  await expect(page.locator('.el-loading-mask:visible')).toHaveCount(0)
+ await page.getByRole('spinbutton').fill('570')
+ await page.getByRole('button',{name:'保存家庭目标',exact:true}).click()
+ await expect(page.getByText(/长期.*9小时30分钟/)).toBeVisible()
+ await page.goto('/app/children/'+child.id+'/daily')
+ await page.getByRole('button',{name:'上一天',exact:true}).click()
+ await expect(page.getByText('由专业睡眠记录汇总，总睡眠已包含午睡。请在睡眠模块修改。')).toBeVisible()
+ const card=page.locator('section').filter({has:page.getByRole('heading',{name:'睡眠',exact:true})})
+ await expect(card.getByRole('spinbutton').first()).toBeDisabled()
+ const record=await call(base+'/daily-records/'+yesterday,session.accessToken)
+ expect(record.sleepMinutes).toBe(525);expect(record.sleepMinutesBasis).toBe('TOTAL')
+ const rejected=await request.patch(backend+base+'/daily-records/'+yesterday,{headers:{Authorization:'Bearer '+session.accessToken},data:{sleepMinutes:99}})
+ expect(rejected.status()).toBe(400)
+ await page.goto('/app')
+ await expect(page.getByRole('heading',{name:'专业睡眠 · '+yesterday})).toBeVisible()
+ expect(errors).toEqual([])
+})

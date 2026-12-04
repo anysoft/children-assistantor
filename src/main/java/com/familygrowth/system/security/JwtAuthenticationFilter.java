@@ -18,7 +18,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
         String value=request.getHeader(HttpHeaders.AUTHORIZATION);
         if(StringUtils.hasText(value)&&value.startsWith("Bearer ")){
-            try { CurrentUser user=users.principal(jwt.parseUserId(value.substring(7))); var authorities=user.platformRoles().stream().map(SimpleGrantedAuthority::new).toList(); SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,authorities)); }
+            try { CurrentUser user=users.principal(jwt.parseUserId(value.substring(7))); var authorities=users.authorities(user.id()).stream().map(SimpleGrantedAuthority::new).toList(); SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,authorities)); }
             catch(Exception ignored){ SecurityContextHolder.clearContext(); }
         }
         chain.doFilter(request,response);

@@ -19,7 +19,8 @@ public class ChinaGrowthStandardProvider implements GrowthStandardProvider {
     @Override
     public GrowthStandardMetadata metadata() {
         return new GrowthStandardMetadata(code(), "中国儿童生长标准", 0, 216, List.of(),
-                "待接入国家卫生健康主管部门发布的可机器读取数据集", false, MESSAGE);
+                "待接入国家卫生健康主管部门发布的可机器读取数据集", false, MESSAGE,
+                null, null);
     }
 
     @Override

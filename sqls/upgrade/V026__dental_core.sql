@@ -1,0 +1,86 @@
+-- FDI identifiers verified against Australian Dental Association, 13th edition, Tooth Identification p14 (PDF p16).
+-- These are tooth identifiers, not clinical thresholds or inferred tooth health.
+CREATE TABLE tooth_definition (
+ tooth_code VARCHAR(2) NOT NULL PRIMARY KEY,dentition_type VARCHAR(16) NOT NULL,name_cn VARCHAR(100) NOT NULL,
+ quadrant INT NOT NULL,position INT NOT NULL,source_name VARCHAR(300) NOT NULL,source_url VARCHAR(2000) NOT NULL,
+ CONSTRAINT chk_tooth_position CHECK((dentition_type='PERMANENT' AND quadrant BETWEEN 1 AND 4 AND position BETWEEN 1 AND 8)
+ OR (dentition_type='PRIMARY' AND quadrant BETWEEN 5 AND 8 AND position BETWEEN 1 AND 5))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_dental_visit (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,visit_date DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ visit_type VARCHAR(32) NOT NULL,institution_name VARCHAR(200) NULL,dentist_name VARCHAR(100) NULL,
+ medical_visit_id BIGINT NULL,summary VARCHAR(2000) NULL,recommendation VARCHAR(2000) NULL,
+ next_followup_date DATE NULL,record_source VARCHAR(32) NOT NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ UNIQUE KEY uk_dental_child(id,child_id),KEY idx_dental_child_date(child_id,visit_date,deleted),
+ CONSTRAINT fk_dental_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_dental_medical FOREIGN KEY(medical_visit_id,child_id) REFERENCES child_medical_visit(id,child_id),
+ CONSTRAINT chk_dental_followup CHECK(next_followup_date IS NULL OR next_followup_date>=visit_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE child_tooth_event (
+ id BIGINT NOT NULL PRIMARY KEY,child_id BIGINT NOT NULL,tooth_code VARCHAR(2) NOT NULL,
+ event_type VARCHAR(32) NOT NULL,event_date DATE NOT NULL,timezone VARCHAR(64) NOT NULL,
+ dental_visit_id BIGINT NULL,detail VARCHAR(2000) NULL,record_source VARCHAR(32) NOT NULL,status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',deleted TINYINT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ created_by BIGINT NOT NULL,updated_by BIGINT NOT NULL,
+ KEY idx_tooth_child_date(child_id,tooth_code,event_date,deleted),
+ CONSTRAINT fk_tooth_event_child FOREIGN KEY(child_id) REFERENCES child(id),
+ CONSTRAINT fk_tooth_definition FOREIGN KEY(tooth_code) REFERENCES tooth_definition(tooth_code),
+ CONSTRAINT fk_tooth_dental FOREIGN KEY(dental_visit_id,child_id) REFERENCES child_dental_visit(id,child_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+INSERT INTO tooth_definition(tooth_code,dentition_type,name_cn,quadrant,position,source_name,source_url) VALUES
+('11','PERMANENT','恒牙·右上·FDI 11',1,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('12','PERMANENT','恒牙·右上·FDI 12',1,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('13','PERMANENT','恒牙·右上·FDI 13',1,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('14','PERMANENT','恒牙·右上·FDI 14',1,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('15','PERMANENT','恒牙·右上·FDI 15',1,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('16','PERMANENT','恒牙·右上·FDI 16',1,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('17','PERMANENT','恒牙·右上·FDI 17',1,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('18','PERMANENT','恒牙·右上·FDI 18',1,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('21','PERMANENT','恒牙·左上·FDI 21',2,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('22','PERMANENT','恒牙·左上·FDI 22',2,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('23','PERMANENT','恒牙·左上·FDI 23',2,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('24','PERMANENT','恒牙·左上·FDI 24',2,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('25','PERMANENT','恒牙·左上·FDI 25',2,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('26','PERMANENT','恒牙·左上·FDI 26',2,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('27','PERMANENT','恒牙·左上·FDI 27',2,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('28','PERMANENT','恒牙·左上·FDI 28',2,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('31','PERMANENT','恒牙·左下·FDI 31',3,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('32','PERMANENT','恒牙·左下·FDI 32',3,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('33','PERMANENT','恒牙·左下·FDI 33',3,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('34','PERMANENT','恒牙·左下·FDI 34',3,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('35','PERMANENT','恒牙·左下·FDI 35',3,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('36','PERMANENT','恒牙·左下·FDI 36',3,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('37','PERMANENT','恒牙·左下·FDI 37',3,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('38','PERMANENT','恒牙·左下·FDI 38',3,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('41','PERMANENT','恒牙·右下·FDI 41',4,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('42','PERMANENT','恒牙·右下·FDI 42',4,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('43','PERMANENT','恒牙·右下·FDI 43',4,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('44','PERMANENT','恒牙·右下·FDI 44',4,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('45','PERMANENT','恒牙·右下·FDI 45',4,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('46','PERMANENT','恒牙·右下·FDI 46',4,6,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('47','PERMANENT','恒牙·右下·FDI 47',4,7,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('48','PERMANENT','恒牙·右下·FDI 48',4,8,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('51','PRIMARY','乳牙·右上·FDI 51',5,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('52','PRIMARY','乳牙·右上·FDI 52',5,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('53','PRIMARY','乳牙·右上·FDI 53',5,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('54','PRIMARY','乳牙·右上·FDI 54',5,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('55','PRIMARY','乳牙·右上·FDI 55',5,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('61','PRIMARY','乳牙·左上·FDI 61',6,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('62','PRIMARY','乳牙·左上·FDI 62',6,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('63','PRIMARY','乳牙·左上·FDI 63',6,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('64','PRIMARY','乳牙·左上·FDI 64',6,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('65','PRIMARY','乳牙·左上·FDI 65',6,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('71','PRIMARY','乳牙·左下·FDI 71',7,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('72','PRIMARY','乳牙·左下·FDI 72',7,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('73','PRIMARY','乳牙·左下·FDI 73',7,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('74','PRIMARY','乳牙·左下·FDI 74',7,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('75','PRIMARY','乳牙·左下·FDI 75',7,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('81','PRIMARY','乳牙·右下·FDI 81',8,1,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('82','PRIMARY','乳牙·右下·FDI 82',8,2,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('83','PRIMARY','乳牙·右下·FDI 83',8,3,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('84','PRIMARY','乳牙·右下·FDI 84',8,4,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf'),
+('85','PRIMARY','乳牙·右下·FDI 85',8,5,'Australian Dental Association, Schedule and Glossary 13th edition, Tooth Identification','https://tas.ada.org.au/media/iotfammk/ada_handbook_australian-schedule-and-dental-glossary-13th-edition.pdf');
+INSERT INTO schema_version(version,description) VALUES('V026','Dental visits and sourced FDI tooth events');
+

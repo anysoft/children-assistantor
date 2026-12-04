@@ -1,0 +1,7 @@
+package com.familygrowth.report.service;
+import com.familygrowth.daily.service.TimelineService;import com.familygrowth.daily.entity.ChildTimelineEvent;import com.familygrowth.daily.enums.TimelineEventType;import com.familygrowth.report.domain.ReportTypes.Section;
+import com.familygrowth.common.exception.BusinessException;import lombok.RequiredArgsConstructor;import org.springframework.stereotype.Service;import java.time.*;import java.util.*;
+@Service @RequiredArgsConstructor public class LongitudinalRecordService {
+ private final TimelineService timeline;private final ReportAccess access;private final LongitudinalEventSelector selector;
+ public List<ChildTimelineEvent> list(long child,LocalDate from,LocalDate to,Set<Section> categories){access.require(child);if(from==null||to==null||from.isAfter(to)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>366*25)throw new BusinessException("长期档案日期无效，最多25年");List<ChildTimelineEvent> out=new ArrayList<>();for(int page=1;;page++){var rows=timeline.list(child,from,to,Set.of(TimelineEventType.GROWTH,TimelineEventType.HEALTH,TimelineEventType.MEDICAL,TimelineEventType.VACCINE,TimelineEventType.CUSTOM),page,100);for(var event:rows.records()){var section=selector.section(event);if(section!=null&&access.section(child,section)&&(categories==null||categories.isEmpty()||categories.contains(section)))out.add(event);}if(page>=rows.pages())break;if(page>=100)throw new BusinessException("长期档案事件较多，请缩短日期范围");}return List.copyOf(out);}
+}

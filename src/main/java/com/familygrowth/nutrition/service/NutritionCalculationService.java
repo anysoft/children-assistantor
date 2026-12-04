@@ -54,6 +54,13 @@ public class NutritionCalculationService {
     public LocalDate today(long childId) {permissions.require(childId,ChildAction.VIEW_NUTRITION);return time.today(childId);}
     public Day day(long childId,LocalDate date) {permissions.require(childId,ChildAction.VIEW_NUTRITION);validateDate(childId,date);return readDay(childId,date);}
     public Week week(long childId) {permissions.require(childId,ChildAction.VIEW_NUTRITION);return readWeek(childId,time.today(childId));}
+    /** Read-only historical summary: reports reuse the domain validity and averaging rules. */
+    public Week range(long childId,LocalDate from,LocalDate to) {
+        permissions.require(childId,ChildAction.VIEW_NUTRITION);validateDate(childId,from);validateDate(childId,to);
+        if(from.isAfter(to)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>365)throw new BusinessException("营养汇总最多366天");
+        var result=new ArrayList<Day>();for(LocalDate date=from;!date.isAfter(to);date=date.plusDays(1))result.add(readDay(childId,date));
+        var summary=summarize(result,to);return new Week(from,to,result,summary.nutrients(),summary.foodDiversityDays());
+    }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Day completeness(long childId,LocalDate date,boolean complete) {
         permissions.require(childId,ChildAction.MANAGE_NUTRITION);validateDate(childId,date);locks.lockChild(childId);

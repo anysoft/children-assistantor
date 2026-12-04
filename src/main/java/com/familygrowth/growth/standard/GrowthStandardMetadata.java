@@ -12,5 +12,7 @@ public record GrowthStandardMetadata(
         List<String> versions,
         String source,
         boolean available,
-        String note
+        String note,
+        String artifactSha256,
+        String sourceManifest
 ) {}

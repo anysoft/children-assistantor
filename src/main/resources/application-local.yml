@@ -1,6 +1,6 @@
 logging:
   level:
     com.familygrowth: INFO
-family-growth:
+children-assistantor:
   auth:
     jwt-secret: ${JWT_SECRET:local-development-jwt-secret-change-me-32-bytes}

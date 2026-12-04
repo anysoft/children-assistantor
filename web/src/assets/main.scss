@@ -6,4 +6,5 @@
 @media(max-width:1000px){.daily-layout{grid-template-columns:1fr}.daily-layout>aside{display:grid;grid-template-columns:1fr 1fr}.meal-row{grid-template-columns:1fr}}
 @media(max-width:600px){.cards,.admin-metrics,.form-grid{grid-template-columns:1fr}.admin-shell aside{display:none}.admin-shell main{margin-left:0}.page{padding-top:18px}.title-row{align-items:stretch;flex-direction:column}.alert-card{align-items:flex-start;flex-direction:column}}
 
+.admin-shell>main{min-width:0}
 @media(max-width:600px){.daily-layout>aside{display:flex}.daily-layout .quick-grid{grid-template-columns:1fr}.family-shell>.bottom-nav{flex-direction:row;margin-top:0}.brand b{overflow-wrap:anywhere}}

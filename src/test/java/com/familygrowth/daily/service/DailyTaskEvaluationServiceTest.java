@@ -18,7 +18,7 @@ class DailyTaskEvaluationServiceTest {
     ChildDailyTaskMapper mapper;ChildTimeService time;DailyTaskEvaluationService service;
     @BeforeEach void setup(){mapper=mock(ChildDailyTaskMapper.class);time=mock(ChildTimeService.class);service=new DailyTaskEvaluationService(mapper,time);TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(),""),ChildDailyTask.class);when(time.now(1L)).thenReturn(LocalDateTime.of(2026,9,7,12,0));}
     ChildDailyRecord record(){var r=new ChildDailyRecord();r.setChildId(1L);r.setRecordDate(LocalDate.of(2026,9,7));r.setMilkMl(500);return r;}
-    ChildDailyTask task(DailyTaskStatus status){var t=new ChildDailyTask();t.setId(2L);t.setTaskType(DailyTaskType.MILK);t.setTargetValue(new BigDecimal("500"));t.setTaskStatus(status);return t;}
+    ChildDailyTask task(DailyTaskStatus status){var t=new ChildDailyTask();t.setId(2L);t.setChildId(1L);t.setTaskDate(LocalDate.of(2026,9,7));t.setTaskType(DailyTaskType.MILK);t.setTargetValue(new BigDecimal("500"));t.setTaskStatus(status);return t;}
     @SuppressWarnings("unchecked") @Test void reachesTargetAndUsesConditionalAtomicUpdate(){
         when(mapper.selectList(any())).thenReturn(List.of(task(DailyTaskStatus.PENDING)));
         service.evaluate(record());

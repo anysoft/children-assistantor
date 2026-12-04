@@ -66,10 +66,18 @@ class AuthServiceTest {
 
     @Test void refreshRevokesOldTokenAndIssuesNewPair() {
         AuthRefreshToken stored = new AuthRefreshToken(); stored.setUserId(7L); stored.setExpiresAt(LocalDateTime.now().plusDays(1));
-        when(tokenMapper.selectOne(any())).thenReturn(stored); when(users.get(7L)).thenReturn(user);
+        stored.setId(70L);
+        when(tokenMapper.selectOne(any())).thenReturn(stored); when(tokenMapper.update(any(AuthRefreshToken.class), any())).thenReturn(1); when(users.get(7L)).thenReturn(user);
         var response = service.refresh("old-refresh-token", request());
-        assertThat(stored.getRevokedAt()).isNotNull(); assertThat(response.refreshToken()).isNotEqualTo("old-refresh-token");
-        verify(tokenMapper).updateById(stored); verify(tokenMapper).insert(any(AuthRefreshToken.class));
+        assertThat(response.refreshToken()).isNotEqualTo("old-refresh-token");
+        verify(tokenMapper).update(any(AuthRefreshToken.class), any()); verify(tokenMapper).insert(any(AuthRefreshToken.class));
+    }
+
+    @Test void concurrentlyConsumedRefreshTokenIsRejected() {
+        AuthRefreshToken stored = new AuthRefreshToken(); stored.setId(70L); stored.setUserId(7L); stored.setExpiresAt(LocalDateTime.now().plusDays(1));
+        when(tokenMapper.selectOne(any())).thenReturn(stored); when(tokenMapper.update(any(AuthRefreshToken.class), any())).thenReturn(0);
+        assertThatThrownBy(() -> service.refresh("already-consumed", request())).isInstanceOf(UnauthorizedException.class);
+        verify(tokenMapper, never()).insert(any(AuthRefreshToken.class));
     }
 
     @Test void expiredRefreshTokenIsRejected() {

@@ -8,7 +8,7 @@ child_growth_analysis 是按 record + standard 缓存的分析结果，保留标
 
 - 儿童路径 /api/v1/children/{childId}/growth-records：POST、GET 分页（from/to/page/size）。
 - /api/v1/growth-records/{id}：GET/PUT/DELETE；/{id}/analysis GET。
-- 儿童路径 /growth/summary、/growth/trend：GET，可传 standardCode。
+- 儿童路径 /growth/summary、/growth/trend：GET，可传 standardCode；summary 同时返回待确认 Growth Alert 数量和最近一条 Growth Alert。
 - /api/v1/growth-standards、/{code}/curve：标准元信息与 P3/P10/P25/P50/P75/P90/P97 曲线。
 - /api/v1/admin/growth-records：必须明确 childId；/{id}/analysis 提供管理读取，写入审计。
 
@@ -18,4 +18,4 @@ OWNER/ADMIN 全权，GUARDIAN 读取及新增，VIEWER 只读，PICKUP_ONLY/无�
 
 ChildAgeCalculator 以生日和测量日计算完整年月日、完整月龄及日龄。趋势/曲线按日期选择当天最新 created_at/id 测量，但历史列表保留所有记录。3/6/12 月变化选目标日期之前最近测量，最多容许 45 天偏差；不足返回 null。年化速度选择至少间隔 30 天的最近历史点，用实际天数和 365.25 计算；它不是生长预测。头围等附加字段目前只记录，不冒充已有标准分析。
 
-Growth 的增改删与 GUARDIAN_ONLY 时间轴快照在同一事务中联动。分析规则复用 AlertService 及原飞书渠道；详见 growth-alert-rules.md。
+Growth 的增改删与 GUARDIAN_ONLY 时间轴快照在同一事务中联动。分析规则复用 AlertService 及原飞书渠道；Summary 和儿童 Dashboard 展示最近 Growth Alert，但不作疾病诊断。详见 growth-alert-rules.md。

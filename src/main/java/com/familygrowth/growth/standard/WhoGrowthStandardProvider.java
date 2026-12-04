@@ -11,23 +11,29 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 @Component
 public class WhoGrowthStandardProvider implements GrowthStandardProvider {
     private static final double[] CURVE_Z = {-1.880793608, -1.281551566, -0.674489750, 0, 0.674489750, 1.281551566, 1.880793608};
     private static final String SOURCE = "World Health Organization Child Growth Standards 2006 and Growth Reference 2007";
+    private static final String MANIFEST_RESOURCE = "growth/who/manifest.properties";
     private final Map<ReferenceKey, GrowthReference> references;
     private final GrowthZScoreCalculator zScores;
     private final GrowthPercentileCalculator percentiles;
+    private final Properties manifest;
 
     public WhoGrowthStandardProvider(GrowthZScoreCalculator zScores, GrowthPercentileCalculator percentiles) {
         this.zScores = zScores;
         this.percentiles = percentiles;
+        this.manifest = loadManifest();
         this.references = load();
     }
 
@@ -37,7 +43,8 @@ public class WhoGrowthStandardProvider implements GrowthStandardProvider {
     public GrowthStandardMetadata metadata() {
         return new GrowthStandardMetadata(code(), "WHO Child Growth Standards / Growth Reference", 0, 228,
                 List.of("WHO-2006", "WHO-2007"), SOURCE, true,
-                "身高和 BMI 覆盖 0–228 月；体重年龄指标按 WHO 官方范围覆盖 0–120 月");
+                "身高和 BMI 覆盖 0–228 月；体重年龄指标按 WHO 官方范围覆盖 0–120 月",
+                requiredProperty("normalized.sha256"), MANIFEST_RESOURCE);
     }
 
     @Override
@@ -96,21 +103,51 @@ public class WhoGrowthStandardProvider implements GrowthStandardProvider {
 
     private Map<ReferenceKey, GrowthReference> load() {
         Map<ReferenceKey, GrowthReference> loaded = new HashMap<>();
-        ClassPathResource resource = new ClassPathResource("growth/who/lms.csv");
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
-            reader.readLine();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String[] columns = line.split(",");
-                ReferenceKey key = new ReferenceKey(Gender.valueOf(columns[0]), GrowthMetric.valueOf(columns[1]), columns[3], Integer.parseInt(columns[2]));
-                GrowthReference previous = loaded.put(key, new GrowthReference(Double.parseDouble(columns[4]), Double.parseDouble(columns[5]), Double.parseDouble(columns[6]), columns[7]));
-                if (previous != null) throw new IllegalStateException("WHO Growth reference duplicate: " + key);
+        ClassPathResource resource = new ClassPathResource(requiredProperty("normalized.resource"));
+        try {
+            byte[] bytes;
+            try (var input = resource.getInputStream()) {
+                bytes = input.readAllBytes();
             }
-        } catch (IOException | RuntimeException e) {
+            String actualHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            if (!actualHash.equals(requiredProperty("normalized.sha256"))) {
+                throw new IllegalStateException("WHO Growth reference SHA-256 mismatch: " + actualHash);
+            }
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8))) {
+                reader.readLine();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String[] columns = line.split(",");
+                    ReferenceKey key = new ReferenceKey(Gender.valueOf(columns[0]), GrowthMetric.valueOf(columns[1]), columns[3], Integer.parseInt(columns[2]));
+                    GrowthReference previous = loaded.put(key, new GrowthReference(Double.parseDouble(columns[4]), Double.parseDouble(columns[5]), Double.parseDouble(columns[6]), columns[7]));
+                    if (previous != null) throw new IllegalStateException("WHO Growth reference duplicate: " + key);
+                }
+            }
+        } catch (IOException | NoSuchAlgorithmException | RuntimeException e) {
             throw new IllegalStateException("Failed to load WHO Growth LMS reference", e);
         }
-        if (loaded.size() != 11934) throw new IllegalStateException("WHO Growth reference row count mismatch: " + loaded.size());
+        int expectedRows = Integer.parseInt(requiredProperty("normalized.rows"));
+        if (loaded.size() != expectedRows) throw new IllegalStateException("WHO Growth reference row count mismatch: " + loaded.size());
         return Map.copyOf(loaded);
+    }
+
+    private Properties loadManifest() {
+        Properties loaded = new Properties();
+        try (var input = new ClassPathResource(MANIFEST_RESOURCE).getInputStream()) {
+            loaded.load(input);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load WHO Growth source manifest", e);
+        }
+        if (!"12".equals(loaded.getProperty("source.count"))) {
+            throw new IllegalStateException("WHO Growth source manifest is incomplete");
+        }
+        return loaded;
+    }
+
+    private String requiredProperty(String key) {
+        String value = manifest.getProperty(key);
+        if (value == null || value.isBlank()) throw new IllegalStateException("WHO Growth manifest property missing: " + key);
+        return value;
     }
 
     private record ReferenceKey(Gender gender, GrowthMetric metric, String ageUnit, int ageValue) {}

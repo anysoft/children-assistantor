@@ -12,4 +12,14 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
         WHERE ur.user_id = #{userId} AND r.status = 'ACTIVE' AND r.deleted = 0
         """)
     List<String> selectRoleCodes(long userId);
+
+    @Select("""
+        SELECT DISTINCT p.permission_code FROM sys_permission p
+        JOIN sys_role_permission rp ON rp.permission_id = p.id
+        JOIN sys_user_role ur ON ur.role_id = rp.role_id
+        JOIN sys_role r ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId} AND r.status = 'ACTIVE' AND r.deleted = 0
+          AND p.status = 'ACTIVE' AND p.deleted = 0
+        """)
+    List<String> selectPermissionCodes(long userId);
 }

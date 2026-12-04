@@ -1,0 +1,13 @@
+# Health Event Core V1
+
+状态：开发中，完整未交付范围见[实施计划](health-implementation-plan.md)。
+
+专业真源是child_symptom_record、child_symptom_observation、child_temperature_record、child_health_observation、child_bowel_record和child_health_episode；child_health_daily为可重算结果，Daily和Timeline不是业务真源。没有health_data_json，症状定义为数据库字典，不是固定症状枚举。
+
+统一链路：专业记录 → HealthDailySummaryService → DailySummaryService → 既有任务评估。Health只通过DailySummaryService写Daily；各专业维度独立接管，未有专业数据前保留手工值，接管后拒绝Daily字段覆盖，删除后清空未知。当前已接通Temperature CRUD，其余写入入口按实施计划继续。
+
+Owner/Admin/Guardian可写，Viewer可读，PickupOnly及无关系用户禁止访问。reported diagnosis修改另设MANAGE_REPORTED_DIAGNOSIS，只有Owner/Admin；平台CHILD_READ不自动授予家庭写权限。Episode/子记录组合外键防止跨儿童关联。
+
+## Phase 10扩展约定
+
+未来child_medical_visit.health_episode_id、child_diagnosis.health_episode_id、child_medication_course.health_episode_id、child_lab_result.health_episode_id关联当前Episode，同时保留child_id和同儿童一致性约束。Episode只是过程容器，不是就诊/诊断/用药真源。本阶段不创建这些医疗表、不生成诊断、不推荐药物。

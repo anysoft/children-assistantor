@@ -10,6 +10,10 @@ public class GrowthTrendService {
  private final GrowthProperties properties;
  public record Change(long intervalDays,BigDecimal heightDeltaCm,BigDecimal weightDeltaKg,BigDecimal bmiDelta) {}
  public record Trend(GrowthRecord latest,GrowthRecord previous,Change period3m,Change period6m,Change period12m,Double heightVelocityCmPerYear,Double weightVelocityKgPerYear,Double weightVelocityKgPerMonth) {}
+ public Change rangeChange(List<GrowthRecord> records) {
+  var rows=dailyLatest(records);if(rows.size()<2)return null;var first=rows.getFirst();var last=rows.getLast();
+  return new Change(ChronoUnit.DAYS.between(first.getMeasurementDate(),last.getMeasurementDate()),last.getHeightCm().subtract(first.getHeightCm()),last.getWeightKg().subtract(first.getWeightKg()),last.getBmi().subtract(first.getBmi()));
+ }
  public List<GrowthRecord> dailyLatest(List<GrowthRecord> records) {
   var sorted=records.stream().sorted(Comparator.comparing(GrowthRecord::getMeasurementDate).thenComparing(GrowthRecord::getCreatedAt,Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(GrowthRecord::getId,Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
   var byDate=new TreeMap<java.time.LocalDate,GrowthRecord>();sorted.forEach(r->byDate.put(r.getMeasurementDate(),r));return new ArrayList<>(byDate.values());

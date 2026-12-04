@@ -13,7 +13,7 @@ public interface ChildTimelineEventMapper extends BaseMapper<ChildTimelineEvent>
    ON DUPLICATE KEY UPDATE
     event_date=VALUES(event_date),event_time=VALUES(event_time),event_at=VALUES(event_at),
     title=VALUES(title),summary=VALUES(summary),actor_user_id=VALUES(actor_user_id),
-    event_level=VALUES(event_level),visibility=VALUES(visibility),
+    event_level=VALUES(event_level),visibility=VALUES(visibility),status='ACTIVE',deleted=0,
     updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)
    """)
  int upsertSnapshot(ChildTimelineEvent event);

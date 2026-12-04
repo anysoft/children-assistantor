@@ -1,0 +1,4 @@
+import {api} from './http'
+export const pushSupported=()=>typeof window!=='undefined'&&window.isSecureContext&&'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window
+export function applicationServerKey(value:string){const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));const bytes=new Uint8Array(new ArrayBuffer(raw.length));for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes}
+export async function stopCurrentPush(){const id=localStorage.getItem('pushSubscriptionId');try{if(id)await api({url:`/api/v1/notification/push/subscriptions/${id}`,method:'DELETE'})}finally{if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.getRegistration('/');const subscription=await registration?.pushManager.getSubscription();await subscription?.unsubscribe()}localStorage.removeItem('pushSubscriptionId')}}

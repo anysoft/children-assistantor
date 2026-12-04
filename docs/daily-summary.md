@@ -16,4 +16,4 @@ taskCompletionRate = COMPLETED / 非 CANCELLED 任务数；SKIPPED 计入分母�
 
 ## 一致性
 
-更新先锁 child 行（覆盖当日摘要尚不存在的情况），再以 FOR UPDATE 当前读取得摘要。这样在 MySQL REPEATABLE READ 下，两位成员首次同时记录也不会读取旧快照。业务事务、字段级更新、生成列唯一索引共同确保每个儿童每日最多一条有效摘要。专业模块不得绕过服务直接 UPDATE Daily 表。
+手工 PATCH 先锁 child 行，在 READ COMMITTED 下读取摘要并只写请求字段；同一儿童的写入串行化，不对缺失摘要加范围锁。专业模块可能已经处于外层 REPEATABLE READ 事务中，因此汇总入口在儿童行锁之后先用 INSERT … ON DUPLICATE KEY UPDATE 确保当日行存在（重复分支不改变原数据），再对已存在行做 FOR UPDATE 当前读；既避免旧快照，也避免不同儿童首次插入时的缺失键间隙锁死锁。业务事务、字段级更新、生成列唯一索引共同确保每个儿童每日最多一条有效摘要。专业模块不得绕过服务直接 UPDATE Daily 表。

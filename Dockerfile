@@ -7,6 +7,8 @@ RUN mvn -q -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 familygrowth
+RUN install -d -m 0700 -o 10001 /app/private-health
+ENV MEDICAL_STORAGE_ROOT=/app/private-health
 COPY --from=build /workspace/target/children-assistantor-*.jar app.jar
 USER familygrowth
 EXPOSE 8080
