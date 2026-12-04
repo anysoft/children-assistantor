@@ -12,3 +12,4 @@ web/dist/
 web/test-results/
 web/test-results-activity-recheck/
 web/playwright-report/
+updata.sh

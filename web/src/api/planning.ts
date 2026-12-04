@@ -5,12 +5,36 @@ export interface Allergy{id:EntityId;allergenId:EntityId;allergyStatus:string;se
 export interface Reaction{id:EntityId;eventAt:string;symptomSummary:string;severityLevel:string}
 export interface Plan{id:EntityId;startDate:string;endDate:string;planStatus:string;generationType:string;generationExplanation?:string}
 export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;recipeType:string;description?:string;prepMinutes?:number;cookMinutes?:number;difficulty:string;servingCount:number;visibility:string;verified:boolean}
+export interface RecipeIngredient {
+  foodId: EntityId
+  amount: number
+  unit: 'G' | 'ML' | 'SERVING' | 'PREPARED_ML'
+  servingId?: EntityId | null
+  optional: boolean
+  sortOrder: number
+  remark?: string
+}
+export interface RecipeInput extends Omit<Recipe, 'id'> {
+  nameEn?: string
+  instructions: string
+  sourceType?: string
+  sourceReference?: string
+  ingredients: RecipeIngredient[]
+}
+export interface RecipeDetail {
+  recipe: Omit<RecipeInput, 'ingredients'> & { id: EntityId }
+  ingredients: Array<Omit<RecipeIngredient, 'optional'> & { id: EntityId; isOptional: boolean }>
+}
 export interface Mapping{id:EntityId;foodId:EntityId;allergenId:EntityId;relationType:string;dataSource:string;dataQuality:string;remark?:string}
 export interface PlanView{plan:Plan;days:Array<{day:{id:EntityId;planDate:string};meals:Array<{meal:{id:EntityId;mealType:string;plannedTime:string;actualMealId?:EntityId};items:Array<{id:EntityId;foodName?:string;recipeName?:string;plannedGrams?:number;plannedMl?:number;plannedServingAmount:number;locked:boolean}>}>}>}
 
 export const planningApi={
  allergens:()=>api<Allergen[]>({url:'/api/v1/allergens'}),
  recipes:(c:EntityId)=>api<Recipe[]>({url:`/api/v1/children/${c}/recipes`}),
+ recipe:(id:EntityId)=>api<RecipeDetail>({url:`/api/v1/recipes/${id}`}),
+ saveRecipe:(id:EntityId|undefined,data:RecipeInput)=>api<RecipeDetail>({
+   url:id?`/api/v1/recipes/${id}`:'/api/v1/recipes',method:id?'PUT':'POST',data
+ }),
  recipeSafety:(c:EntityId,r:EntityId)=>api<{safety:string;issues:Array<{name:string;relation:string;reason:string}>}>({url:`/api/v1/children/${c}/recipes/${r}/allergen-safety`}),
  allergies:(childId:EntityId)=>api<Allergy[]>({url:`/api/v1/children/${childId}/allergies`}),
  addAllergy:(childId:EntityId,data:object)=>api<Allergy>({url:`/api/v1/children/${childId}/allergies`,method:'POST',data}),

@@ -8,6 +8,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
     volumes:
       - ./data/mysql:/var/lib/mysql
+      - ./sqls/mysql-client-utf8mb4.cnf:/etc/mysql/conf.d/utf8mb4.cnf:ro
       - ./sqls/upgrade/V001__init_base.sql:/docker-entrypoint-initdb.d/001.sql:ro
       - ./sqls/upgrade/V002__children.sql:/docker-entrypoint-initdb.d/002.sql:ro
       - ./sqls/upgrade/V003__course_schedule.sql:/docker-entrypoint-initdb.d/003.sql:ro
@@ -41,6 +42,8 @@ services:
       - ./sqls/upgrade/V031__notification_core.sql:/docker-entrypoint-initdb.d/031.sql:ro
       - ./sqls/upgrade/V032__notification_utc_defaults.sql:/docker-entrypoint-initdb.d/032.sql:ro
       - ./sqls/upgrade/V033__reports_core.sql:/docker-entrypoint-initdb.d/033.sql:ro
+      - ./sqls/upgrade/V034__nutrition_seed_charset.sql:/docker-entrypoint-initdb.d/034.sql:ro
+      - ./sqls/upgrade/V035__activity_seed_charset.sql:/docker-entrypoint-initdb.d/035.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
       interval: 5s

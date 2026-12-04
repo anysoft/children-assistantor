@@ -1,5 +1,291 @@
 <script setup lang="ts">
-import{computed,ref,watch}from'vue';import{useRoute}from'vue-router';import{planningApi}from'@/api/planning';import type{Recipe}from'@/api/planning';
-const route=useRoute(),childId=computed(()=>String(route.params.childId)),recipes=ref<Recipe[]>([]),safety=ref<Record<string,string>>({});async function load(){recipes.value=await planningApi.recipes(childId.value);safety.value={};await Promise.all(recipes.value.map(async recipe=>{safety.value[recipe.id]=(await planningApi.recipeSafety(childId.value,recipe.id)).safety}))}watch(childId,load,{immediate:true})
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { isAxiosError } from 'axios'
+import { nutritionApi, type Food, type FoodDetail } from '@/api/nutrition'
+import { planningApi, type Recipe, type RecipeDetail, type RecipeIngredient, type RecipeInput } from '@/api/planning'
+
+const recipeTypes: Record<string, string> = {
+  BREAKFAST: '早餐', MAIN_DISH: '主菜', SIDE_DISH: '配菜', SOUP: '汤',
+  SNACK: '加餐', DESSERT: '甜点', DRINK: '饮品', STAPLE: '主食', OTHER: '其他',
+}
+const difficulties: Record<string, string> = { EASY: '简单', MEDIUM: '中等', HARD: '进阶' }
+const units = { G: '克', ML: '毫升', SERVING: '份', PREPARED_ML: '冲调后毫升' }
+const safetyLabels: Record<string, string> = { SAFE: '未发现冲突', CONFLICT: '存在过敏冲突', UNKNOWN: '过敏信息未知' }
+const route = useRoute()
+const childId = computed(() => String(route.params.childId))
+const recipes = ref<Recipe[]>([])
+const safety = ref<Record<string, string>>({})
+const loading = ref(false)
+const error = ref('')
+const query = ref('')
+const visibleRecipes = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return recipes.value.filter(recipe => recipe.nameCn.toLowerCase().includes(term))
+})
+const detail = ref<RecipeDetail>()
+const detailOpen = ref(false)
+const detailLoading = ref(false)
+const detailError = ref('')
+const editingId = ref<EntityId>()
+const form = ref<RecipeInput>()
+const saving = ref(false)
+const saveError = ref('')
+const foodOptions = ref<Food[]>([])
+const foods = ref<Record<string, FoodDetail>>({})
+let listRequest = 0
+let foodRequest = 0
+
+function message(error: unknown, fallback: string) {
+  return isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || fallback : fallback
+}
+
+async function load() {
+  const request = ++listRequest
+  const child = childId.value
+  loading.value = true
+  error.value = ''
+  recipes.value = []
+  safety.value = {}
+  try {
+    const result = await planningApi.recipes(child)
+    if (request !== listRequest) return
+    recipes.value = result
+    for (const recipe of result) {
+      void planningApi.recipeSafety(child, recipe.id)
+        .then(response => {
+          if (request === listRequest) safety.value[recipe.id] = response.safety
+        })
+        .catch(() => {
+          if (request === listRequest) safety.value[recipe.id] = 'UNKNOWN'
+        })
+    }
+  } catch (cause) {
+    if (request === listRequest) error.value = message(cause, '菜谱加载失败')
+  } finally {
+    if (request === listRequest) loading.value = false
+  }
+}
+
+async function searchFoods(term: string) {
+  const request = ++foodRequest
+  try {
+    const page = await nutritionApi.foods(term)
+    if (request === foodRequest) foodOptions.value = page.records
+  } catch {
+    if (request === foodRequest) ElMessage.error('食品目录搜索失败，请重试')
+  }
+}
+
+async function loadFood(id: EntityId) {
+  if (!id || foods.value[id]) return
+  try {
+    foods.value[id] = await nutritionApi.food(id)
+  } catch {
+    ElMessage.warning('原料详情暂不可用，可重新选择食品')
+  }
+}
+
+async function openRecipe(recipe: Recipe) {
+  detail.value = undefined
+  detailError.value = ''
+  detailOpen.value = true
+  detailLoading.value = true
+  try {
+    detail.value = await planningApi.recipe(recipe.id)
+    void Promise.all(detail.value.ingredients.map(item => loadFood(item.foodId)))
+  } catch (cause) {
+    detailError.value = message(cause, '菜谱详情加载失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function ingredient(): RecipeIngredient {
+  return { foodId: '', amount: 100, unit: 'G', optional: false, sortOrder: 0 }
+}
+
+function startNew() {
+  editingId.value = undefined
+  saveError.value = ''
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  const code = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  form.value = {
+    recipeCode: `family-${code}`, nameCn: '', recipeType: 'MAIN_DISH', instructions: '',
+    difficulty: 'EASY', servingCount: 1, visibility: 'PRIVATE', verified: false, ingredients: [ingredient()],
+  }
+  void searchFoods('')
+}
+
+function startEdit() {
+  if (!detail.value || detail.value.recipe.visibility !== 'PRIVATE') return
+  const { recipe, ingredients } = detail.value
+  editingId.value = recipe.id
+  saveError.value = ''
+  form.value = {
+    ...recipe,
+    ingredients: [...ingredients].sort((a, b) => a.sortOrder - b.sortOrder).map(item => ({
+      foodId: item.foodId, amount: item.amount, unit: item.unit, servingId: item.servingId,
+      optional: item.isOptional, remark: item.remark, sortOrder: item.sortOrder,
+    })),
+  }
+  detailOpen.value = false
+  void searchFoods('')
+}
+
+function foodChanged(item: RecipeIngredient) {
+  item.servingId = null
+  void loadFood(item.foodId)
+}
+
+function optionsFor(item: RecipeIngredient) {
+  const selected = foods.value[item.foodId]?.food
+  if (!selected || foodOptions.value.some(food => food.id === selected.id)) return foodOptions.value
+  return [selected, ...foodOptions.value]
+}
+
+async function save() {
+  const input = form.value
+  if (!input || saving.value) return
+  saveError.value = ''
+  if (!input.nameCn.trim() || !input.instructions.trim()) {
+    saveError.value = '请填写菜谱名称和制作步骤'
+    return
+  }
+  if (!(input.servingCount > 0) || !input.ingredients.length || input.ingredients.some(item =>
+    !item.foodId || !(item.amount > 0) || (item.unit === 'SERVING' && !item.servingId))) {
+    saveError.value = '请填写正数份量，并为每项原料选择食品、用量和适用的份量规格'
+    return
+  }
+  saving.value = true
+  try {
+    await planningApi.saveRecipe(editingId.value, {
+      ...input,
+      nameCn: input.nameCn.trim(),
+      instructions: input.instructions.trim(),
+      ingredients: input.ingredients.map((item, index) => ({
+        ...item, sortOrder: index, servingId: item.unit === 'SERVING' ? item.servingId : null,
+      })),
+    })
+    form.value = undefined
+    query.value = ''
+    ElMessage.success('菜谱已保存')
+    await load()
+  } catch (cause) {
+    saveError.value = message(cause, '保存失败，请检查原料和用量')
+  } finally {
+    saving.value = false
+  }
+}
+
+watch(childId, () => {
+  detailOpen.value = false
+  form.value = undefined
+  void load()
+}, { immediate: true })
 </script>
-<template><div><div class="title-row"><div><h1 class="page-title">家庭菜谱</h1><p class="page-subtitle">营养值由原料快照确定性计算；过敏信息未知不会显示为安全。</p></div></div><el-alert title="菜谱建议不能替代医生诊断；首次尝试或既往有严重反应时请遵循专业医疗建议。" type="warning" :closable="false"/><el-empty v-if="!recipes.length" description="暂无系统或家庭菜谱"/><div class="cards" style="margin-top:16px"><article v-for="r in recipes" :key="r.id" class="soft-card"><div class="title-row"><h3>{{r.nameCn}}</h3><el-tag :type="safety[r.id]==='SAFE'?'success':safety[r.id]==='CONFLICT'?'danger':'warning'">{{safety[r.id]||'检查中'}}</el-tag></div><p>{{r.recipeType}} · {{r.difficulty}} · {{r.servingCount}} 份</p><p class="muted">准备 {{r.prepMinutes||0}} 分钟 / 烹饪 {{r.cookMinutes||0}} 分钟 · {{r.verified?'系统已核验':'家庭自定义，待核验'}}</p><p>{{r.description}}</p></article></div></div></template>
+
+<template>
+  <section>
+    <div class="title-row">
+      <h1 class="page-title">家庭菜谱</h1>
+      <el-button type="primary" @click="startNew">新建菜谱</el-button>
+    </div>
+    <el-alert title="过敏信息未知时，请先核对所有原料。菜谱建议不能替代医生诊断。" type="warning" :closable="false" />
+    <el-input v-if="recipes.length" v-model="query" class="search" aria-label="搜索菜谱" placeholder="按名称搜索菜谱" clearable />
+    <el-alert v-if="error" :title="error" type="error" :closable="false">
+      <el-button link @click="load">重试</el-button>
+    </el-alert>
+    <div v-else v-loading="loading" class="cards">
+      <el-empty v-if="!loading && !visibleRecipes.length" :description="query ? '没有匹配的菜谱' : '暂无系统或家庭菜谱'">
+        <el-button v-if="!query" type="primary" @click="startNew">创建第一份菜谱</el-button>
+      </el-empty>
+      <article v-for="recipe in visibleRecipes" :key="recipe.id" class="soft-card">
+        <div class="title-row">
+          <h2>{{ recipe.nameCn }}</h2>
+          <el-tag :type="safety[recipe.id] === 'SAFE' ? 'success' : safety[recipe.id] === 'CONFLICT' ? 'danger' : 'warning'">
+            {{ safetyLabels[safety[recipe.id]] || '检查中' }}
+          </el-tag>
+        </div>
+        <p>{{ recipeTypes[recipe.recipeType] }} · {{ difficulties[recipe.difficulty] }} · {{ recipe.servingCount }} 份</p>
+        <p>{{ recipe.visibility === 'SYSTEM' ? (recipe.verified ? '系统已核验' : '系统菜谱 · 未核验') : '我的菜谱' }}</p>
+        <p v-if="recipe.description">{{ recipe.description }}</p>
+        <el-button @click="openRecipe(recipe)">查看详情</el-button>
+      </article>
+    </div>
+
+    <el-dialog v-model="detailOpen" :title="detail?.recipe.nameCn || '菜谱详情'" width="min(640px, 94vw)">
+      <div v-loading="detailLoading" class="detail">
+        <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
+        <template v-if="detail">
+          <p>准备 {{ detail.recipe.prepMinutes ?? '—' }} 分钟 · 烹饪 {{ detail.recipe.cookMinutes ?? '—' }} 分钟</p>
+          <h3>原料</h3>
+          <ul>
+            <li v-for="item in detail.ingredients" :key="item.id">
+              {{ foods[item.foodId]?.food.nameCn || '食品 ' + item.foodId }} · {{ item.amount }} {{ units[item.unit] }}
+              {{ item.isOptional ? '（可选）' : '' }} {{ item.remark }}
+            </li>
+          </ul>
+          <h3>制作步骤</h3>
+          <p class="instructions">{{ detail.recipe.instructions }}</p>
+          <el-button v-if="detail.recipe.visibility === 'PRIVATE'" type="primary" @click="startEdit">编辑菜谱</el-button>
+        </template>
+      </div>
+    </el-dialog>
+
+    <el-dialog :model-value="!!form" :title="editingId ? '编辑菜谱' : '新建菜谱'" width="min(760px, 94vw)"
+      :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving"
+      @update:model-value="open => { if (!open && !saving) form = undefined }">
+      <el-form v-if="form" label-position="top" :disabled="saving" @submit.prevent="save">
+        <el-form-item label="菜谱名称" required><el-input v-model="form.nameCn" maxlength="500" /></el-form-item>
+        <div class="fields">
+          <el-form-item label="类别"><el-select v-model="form.recipeType"><el-option v-for="(name, key) in recipeTypes" :key="key" :label="name" :value="key" /></el-select></el-form-item>
+          <el-form-item label="难度"><el-select v-model="form.difficulty"><el-option v-for="(name, key) in difficulties" :key="key" :label="name" :value="key" /></el-select></el-form-item>
+          <el-form-item label="成品份数"><el-input-number v-model="form.servingCount" :min="0.000001" /></el-form-item>
+          <el-form-item label="准备时间（分钟）"><el-input-number v-model="form.prepMinutes" :min="0" :precision="0" /></el-form-item>
+          <el-form-item label="烹饪时间（分钟）"><el-input-number v-model="form.cookMinutes" :min="0" :precision="0" /></el-form-item>
+        </div>
+        <el-form-item label="简介"><el-input v-model="form.description" type="textarea" maxlength="5000" /></el-form-item>
+        <el-form-item label="制作步骤" required><el-input v-model="form.instructions" type="textarea" :rows="4" maxlength="10000" /></el-form-item>
+        <h3>原料</h3>
+        <fieldset v-for="(item, index) in form.ingredients" :key="index" class="ingredient">
+          <legend>原料 {{ index + 1 }}</legend>
+          <el-form-item label="食品" required>
+            <el-select v-model="item.foodId" filterable remote :remote-method="searchFoods" placeholder="搜索食品目录" @change="foodChanged(item)">
+              <el-option v-for="food in optionsFor(item)" :key="food.id" :value="food.id" :label="food.nameCn + (food.brandName ? ' · ' + food.brandName : '')" />
+            </el-select>
+          </el-form-item>
+          <div class="fields">
+            <el-form-item label="用量" required><el-input-number v-model="item.amount" :min="0.000001" /></el-form-item>
+            <el-form-item label="单位"><el-select v-model="item.unit"><el-option v-for="(label, unit) in units" :key="unit" :label="label" :value="unit" /></el-select></el-form-item>
+            <el-form-item v-if="item.unit === 'SERVING'" label="食品份量规格" required>
+              <el-select v-model="item.servingId" placeholder="选择规格">
+                <el-option v-for="part in foods[item.foodId]?.servings || []" :key="part.id" :label="part.servingName" :value="part.id" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <el-form-item label="备注"><el-input v-model="item.remark" maxlength="1000" /></el-form-item>
+          <el-checkbox v-model="item.optional">可选原料</el-checkbox>
+          <el-button type="danger" link :disabled="form.ingredients.length < 2" @click="form.ingredients.splice(index, 1)">移除原料</el-button>
+        </fieldset>
+        <el-button :disabled="form.ingredients.length >= 100" @click="form.ingredients.push(ingredient())">添加原料</el-button>
+        <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" />
+        <div class="actions">
+          <el-button @click="form = undefined">取消</el-button>
+          <el-button type="primary" native-type="submit" :loading="saving">保存菜谱</el-button>
+        </div>
+      </el-form>
+    </el-dialog>
+  </section>
+</template>
+
+<style scoped>
+.cards { display: grid; gap: 1rem; margin-top: 1rem; min-height: 8rem; }
+.search { max-width: 22rem; margin-top: 1rem; }
+.detail { min-height: 5rem; }
+.instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0 .75rem; }
+.ingredient { margin: 0 0 1rem; min-width: 0; border: 1px solid #dbe4dd; border-radius: 8px; }
+.actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
+</style>

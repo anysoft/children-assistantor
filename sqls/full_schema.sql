@@ -2463,3 +2463,81 @@ INSERT INTO notification_template(id,template_code,category,title_template,body_
 INSERT INTO sys_permission(id,permission_code,permission_name) VALUES(89900,'REPORT_ADMIN_READ','查看报告任务'),(89901,'REPORT_TEMPLATE_MANAGE','管理报告模板'),(89902,'REPORT_BODY_READ','审计查看报告正文');
 INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES(89910,1001,89900),(89911,1001,89901),(89912,1001,89902),(89913,1002,89900),(89914,1002,89901);
 INSERT INTO schema_version(version,description) VALUES('V033','Reports immutable snapshots revisions jobs templates and artifacts');
+
+-- Restore V016 system names imported with the MySQL latin1 client charset.
+-- Match the exact corrupted bytes so correct names and custom edits are preserved.
+SET NAMES utf8mb4;
+START TRANSACTION;
+
+UPDATE nutrient_definition AS nutrient
+JOIN (
+    SELECT 1600000000000000001 AS id, 'ENERGY_KCAL' AS code, '能量' AS correct_name
+    UNION ALL SELECT 1600000000000000002 AS id, 'PROTEIN_G' AS code, '蛋白质' AS correct_name
+    UNION ALL SELECT 1600000000000000003 AS id, 'FAT_G' AS code, '脂肪' AS correct_name
+    UNION ALL SELECT 1600000000000000004 AS id, 'CARBOHYDRATE_G' AS code, '碳水化合物' AS correct_name
+    UNION ALL SELECT 1600000000000000005 AS id, 'DIETARY_FIBER_G' AS code, '膳食纤维' AS correct_name
+    UNION ALL SELECT 1600000000000000006 AS id, 'TOTAL_SUGAR_G' AS code, '总糖' AS correct_name
+    UNION ALL SELECT 1600000000000000007 AS id, 'ADDED_SUGAR_G' AS code, '添加糖' AS correct_name
+    UNION ALL SELECT 1600000000000000008 AS id, 'CALCIUM_MG' AS code, '钙' AS correct_name
+    UNION ALL SELECT 1600000000000000009 AS id, 'IRON_MG' AS code, '铁' AS correct_name
+    UNION ALL SELECT 1600000000000000010 AS id, 'ZINC_MG' AS code, '锌' AS correct_name
+    UNION ALL SELECT 1600000000000000011 AS id, 'IODINE_UG' AS code, '碘' AS correct_name
+    UNION ALL SELECT 1600000000000000012 AS id, 'MAGNESIUM_MG' AS code, '镁' AS correct_name
+    UNION ALL SELECT 1600000000000000013 AS id, 'PHOSPHORUS_MG' AS code, '磷' AS correct_name
+    UNION ALL SELECT 1600000000000000014 AS id, 'POTASSIUM_MG' AS code, '钾' AS correct_name
+    UNION ALL SELECT 1600000000000000015 AS id, 'SODIUM_MG' AS code, '钠' AS correct_name
+    UNION ALL SELECT 1600000000000000016 AS id, 'SELENIUM_UG' AS code, '硒' AS correct_name
+    UNION ALL SELECT 1600000000000000017 AS id, 'VITAMIN_A_UG_RAE' AS code, '维生素A' AS correct_name
+    UNION ALL SELECT 1600000000000000018 AS id, 'VITAMIN_D_UG' AS code, '维生素D' AS correct_name
+    UNION ALL SELECT 1600000000000000019 AS id, 'VITAMIN_E_MG' AS code, '维生素E' AS correct_name
+    UNION ALL SELECT 1600000000000000020 AS id, 'VITAMIN_K_UG' AS code, '维生素K' AS correct_name
+    UNION ALL SELECT 1600000000000000021 AS id, 'VITAMIN_B1_MG' AS code, '维生素B1' AS correct_name
+    UNION ALL SELECT 1600000000000000022 AS id, 'VITAMIN_B2_MG' AS code, '维生素B2' AS correct_name
+    UNION ALL SELECT 1600000000000000023 AS id, 'VITAMIN_B6_MG' AS code, '维生素B6' AS correct_name
+    UNION ALL SELECT 1600000000000000024 AS id, 'VITAMIN_B12_UG' AS code, '维生素B12' AS correct_name
+    UNION ALL SELECT 1600000000000000025 AS id, 'FOLATE_UG' AS code, '叶酸' AS correct_name
+    UNION ALL SELECT 1600000000000000026 AS id, 'VITAMIN_C_MG' AS code, '维生素C' AS correct_name
+) AS seed ON seed.id = nutrient.id AND seed.code = nutrient.nutrient_code
+SET nutrient.nutrient_name_cn = seed.correct_name
+WHERE BINARY nutrient.nutrient_name_cn =
+    BINARY CONVERT(CONVERT(CAST(seed.correct_name AS BINARY) USING latin1) USING utf8mb4);
+
+INSERT INTO schema_version(version, description)
+VALUES ('V034', 'Repair UTF-8 nutrient seed labels')
+ON DUPLICATE KEY UPDATE version = 'V034';
+COMMIT;
+
+-- Restore only V020 activity labels with the exact latin1-to-UTF-8 corruption.
+SET NAMES utf8mb4;
+START TRANSACTION;
+
+UPDATE activity_type_definition AS activity
+JOIN (
+    SELECT 81201 AS id, 'WALKING' AS code, '步行' AS correct_name
+    UNION ALL SELECT 81202 AS id, 'RUNNING' AS code, '跑步' AS correct_name
+    UNION ALL SELECT 81203 AS id, 'CYCLING' AS code, '骑行' AS correct_name
+    UNION ALL SELECT 81204 AS id, 'FOOTBALL' AS code, '足球' AS correct_name
+    UNION ALL SELECT 81205 AS id, 'BASKETBALL' AS code, '篮球' AS correct_name
+    UNION ALL SELECT 81206 AS id, 'BADMINTON' AS code, '羽毛球' AS correct_name
+    UNION ALL SELECT 81207 AS id, 'TABLE_TENNIS' AS code, '乒乓球' AS correct_name
+    UNION ALL SELECT 81208 AS id, 'TENNIS' AS code, '网球' AS correct_name
+    UNION ALL SELECT 81209 AS id, 'SWIMMING' AS code, '游泳' AS correct_name
+    UNION ALL SELECT 81210 AS id, 'JUMP_ROPE' AS code, '跳绳' AS correct_name
+    UNION ALL SELECT 81211 AS id, 'DANCE' AS code, '舞蹈' AS correct_name
+    UNION ALL SELECT 81212 AS id, 'GYMNASTICS' AS code, '体操' AS correct_name
+    UNION ALL SELECT 81213 AS id, 'MARTIAL_ARTS' AS code, '武术' AS correct_name
+    UNION ALL SELECT 81214 AS id, 'PLAYGROUND' AS code, '游乐场活动' AS correct_name
+    UNION ALL SELECT 81215 AS id, 'PE_CLASS' AS code, '体育课' AS correct_name
+    UNION ALL SELECT 81216 AS id, 'HIKING' AS code, '徒步' AS correct_name
+    UNION ALL SELECT 81217 AS id, 'FREE_PLAY' AS code, '自由玩耍' AS correct_name
+    UNION ALL SELECT 81218 AS id, 'OUTDOOR_GENERAL' AS code, '普通户外活动' AS correct_name
+    UNION ALL SELECT 81219 AS id, 'OTHER' AS code, '其他活动' AS correct_name
+) AS seed ON seed.id = activity.id AND seed.code = activity.activity_code
+SET activity.name_cn = seed.correct_name
+WHERE BINARY activity.name_cn =
+    BINARY CONVERT(CONVERT(CAST(seed.correct_name AS BINARY) USING latin1) USING utf8mb4);
+
+INSERT INTO schema_version(version, description)
+VALUES ('V035', 'Repair UTF-8 activity seed labels')
+ON DUPLICATE KEY UPDATE version = 'V035';
+COMMIT;
