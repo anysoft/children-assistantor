@@ -5,6 +5,7 @@ target/
 .env
 logs/
 data/private-health/
+data/mysql/
 web/node_modules/
 web/dist/
 

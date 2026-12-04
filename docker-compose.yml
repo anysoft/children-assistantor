@@ -1,14 +1,13 @@
 services:
   mysql:
-    image: mysql:8.4
+    image: docker.io/library/mysql:8
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: family_growth
       MYSQL_USER: family_growth
-      MYSQL_PASSWORD: family_growth
-    ports: ["3306:3306"]
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
     volumes:
-      - mysql-data:/var/lib/mysql
+      - ./data/mysql:/var/lib/mysql
       - ./sqls/upgrade/V001__init_base.sql:/docker-entrypoint-initdb.d/001.sql:ro
       - ./sqls/upgrade/V002__children.sql:/docker-entrypoint-initdb.d/002.sql:ro
       - ./sqls/upgrade/V003__course_schedule.sql:/docker-entrypoint-initdb.d/003.sql:ro
@@ -43,31 +42,27 @@ services:
       - ./sqls/upgrade/V032__notification_utc_defaults.sql:/docker-entrypoint-initdb.d/032.sql:ro
       - ./sqls/upgrade/V033__reports_core.sql:/docker-entrypoint-initdb.d/033.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 30
   backend:
-    build: .
+    image: docker.io/anysofts/children-assistantor-backend:${IMAGE_TAG:-latest}
     environment:
       DB_HOST: mysql
       DB_NAME: family_growth
       DB_USERNAME: family_growth
-      DB_PASSWORD: family_growth
+      DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
       SPRING_PROFILES_ACTIVE: prod
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random bytes}
       MEDICAL_STORAGE_ROOT: /app/private-health
     volumes:
-      - health-files:/app/private-health
-    ports: ["8080:8080"]
+      - ./data/private-health:/app/private-health
     depends_on:
       mysql:
         condition: service_healthy
   web:
-    build: ./web
+    image: docker.io/anysofts/children-assistantor-web:${IMAGE_TAG:-latest}
     ports: ["3000:80"]
     depends_on:
       - backend
-volumes:
-  mysql-data:
-  health-files:
