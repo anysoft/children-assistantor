@@ -2,7 +2,11 @@
 
 MySQL 8.0+，InnoDB，utf8mb4。
 
-最新迁移为 V039，新增按儿童保存的群告警设置。已有数据库请先执行缺失迁移，再执行 `upgrade/V039__child_alert_route.sql`。
+最新迁移为 V041；在 V040 之后执行 `upgrade/V041__app_bot_alert_chat.sql`，为儿童群告警增加应用机器人的目标群。
+
+V040，新增儿童应用机器人、成员绑定与命令事件去重表。升级到 V039 后执行 `upgrade/V040__child_command_bot.sql`。
+
+V039，新增按儿童保存的群告警设置。已有数据库请先执行缺失迁移，再执行 `upgrade/V039__child_alert_route.sql`。
 
 V038：在 V036 菜谱标签、V037 过敏原编码修复之后新增 `auth_api_key`，支持按儿童和操作范围授权的 Agent API Key。部署此功能前须按序执行缺失迁移；已有数据卷不会自动升级。新库的 `full_schema.sql` 和 Compose 初始化链已同步。API Key 数据库存摘要、时间使用 UTC，接入说明见 [Agent API](../docs/agent-api.md)。
 

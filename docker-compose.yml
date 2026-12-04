@@ -48,6 +48,8 @@ services:
       - ./sqls/upgrade/V037__allergen_charset.sql:/docker-entrypoint-initdb.d/037.sql:ro
       - ./sqls/upgrade/V038__agent_api_keys.sql:/docker-entrypoint-initdb.d/038.sql:ro
       - ./sqls/upgrade/V039__child_alert_route.sql:/docker-entrypoint-initdb.d/039.sql:ro
+      - ./sqls/upgrade/V040__child_command_bot.sql:/docker-entrypoint-initdb.d/040.sql:ro
+      - ./sqls/upgrade/V041__app_bot_alert_chat.sql:/docker-entrypoint-initdb.d/041.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
       interval: 5s

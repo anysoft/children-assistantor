@@ -25,7 +25,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((req,res,e) -> { res.setStatus(403); res.setContentType("application/json;charset=UTF-8"); res.getWriter().write("{\"code\":40301,\"message\":\"权限不足\",\"data\":null}"); }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/login","/api/v1/auth/register","/api/v1/auth/refresh",
-                                "/api/v1/member-invitations/*","/api/v1/integrations/feishu/events",
+                                "/api/v1/member-invitations/*","/api/v1/integrations/feishu/events","/api/v1/integrations/command-bots/*/events",
                                 "/v3/api-docs/**","/swagger-ui.html","/swagger-ui/**","/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(apiKey, UsernamePasswordAuthenticationFilter.class)

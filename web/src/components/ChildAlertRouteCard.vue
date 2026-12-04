@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/http'
 import { t } from '@/utils/language'
 
-const props = defineProps<{ childId: EntityId; name: string }>()
+const props = defineProps<{ childId: EntityId; name: string; botRevision: number }>()
 type Route = {
-  mode: 'DEFAULT' | 'OFF' | 'WEBHOOK'
+  mode: 'DEFAULT' | 'OFF' | 'WEBHOOK' | 'APP_BOT'
   platform: 'FEISHU' | 'LARK'
   minimum: 'INFO' | 'NOTICE' | 'WARNING' | 'CRITICAL'
+  chatId: string | null
   hasWebhook: boolean
   signed: boolean
 }
@@ -37,11 +38,29 @@ async function save() {
   if (!form.value) return
   busy.value = true
   try {
-    reset(await api<Route>({ url, method: 'PUT', data: { ...form.value, webhook: webhook.value, secret: secret.value, clearSecret: clearSecret.value } }))
+    const webhookFields = form.value.mode === 'WEBHOOK'
+      ? { webhook: webhook.value, secret: secret.value, clearSecret: clearSecret.value }
+      : {}
+    reset(await api<Route>({ url, method: 'PUT', data: { ...form.value, ...webhookFields } }))
     ElMessage.success(t('群告警设置已保存', 'Group alert settings saved'))
-  } catch { ElMessage.error(t('保存失败，请检查平台、Webhook 和操作权限', 'Save failed. Check the platform, webhook and permissions.')) }
+  } catch { ElMessage.error(t('保存失败，请检查投递方式、群授权和操作权限', 'Save failed. Check the delivery settings, chat authorization and permissions.')) }
   finally { busy.value = false }
 }
+const authorizedChats = ref<string[]>([])
+const chatsFailed = ref(false)
+watch(() => [props.botRevision, form.value?.mode], async (_, __, onCleanup) => {
+  if (form.value?.mode !== 'APP_BOT') return
+  let active = true
+  onCleanup(() => { active = false })
+  authorizedChats.value = []
+  chatsFailed.value = false
+  try {
+    const bot = await api<{ enabled: boolean; chats: string[] } | null>({url: `/api/v1/children/${props.childId}/command-bot`})
+    if (!active) return
+    authorizedChats.value = bot?.enabled ? bot.chats : []
+    if (!authorizedChats.value.includes(form.value?.chatId ?? '') && form.value) form.value.chatId = null
+  } catch { if (active) chatsFailed.value = true }
+})
 onMounted(load)
 </script>
 
@@ -54,11 +73,19 @@ onMounted(load)
         <el-select v-model="form.mode">
           <el-option value="DEFAULT" :label="t('使用部署默认设置', 'Use deployment defaults')" />
           <el-option value="OFF" :label="t('关闭群告警', 'Disable group alerts')" />
+          <el-option value="APP_BOT" :label="t('使用应用机器人', 'Use application bot')" />
           <el-option value="WEBHOOK" :label="t('发送到指定群机器人', 'Send to a group webhook')" />
         </el-select>
       </el-form-item>
       <el-form-item v-if="form.mode !== 'OFF'" :label="t('最低告警等级', 'Minimum alert level')">
         <el-select v-model="form.minimum"><el-option v-for="(label, level) in levels" :key="level" :value="level" :label="t(label, level)" /></el-select>
+      </el-form-item>
+      <el-form-item v-if="form.mode === 'APP_BOT'" :label="t('接收告警的授权群', 'Authorized alert chat')">
+        <el-select v-model="form.chatId" :placeholder="t('选择一个授权群', 'Select an authorized chat')">
+          <el-option v-for="chat in authorizedChats" :key="chat" :value="chat" :label="chat" />
+        </el-select>
+        <p v-if="chatsFailed">{{ t('读取授权群失败，请重新加载页面', 'Could not load chats. Reload the page.') }}</p>
+        <p v-else-if="!authorizedChats.length">{{ t('请先在群命令机器人设置中启用应用并添加授权群', 'Enable the command bot and add an allowed chat first.') }}</p>
       </el-form-item>
       <template v-if="form.mode === 'WEBHOOK'">
         <el-form-item :label="t('机器人平台', 'Bot platform')"><el-radio-group v-model="form.platform"><el-radio-button value="FEISHU">飞书</el-radio-button><el-radio-button value="LARK">Lark</el-radio-button></el-radio-group></el-form-item>
@@ -70,7 +97,7 @@ onMounted(load)
           <el-checkbox v-if="samePlatform && form.signed && !secret" v-model="clearSecret">{{ t('移除已保存的签名密钥', 'Remove saved signing secret') }}</el-checkbox>
         </el-form-item>
       </template>
-      <el-button native-type="submit" type="primary" :loading="busy">{{ t('保存群告警设置', 'Save group alert settings') }}</el-button>
+      <el-button native-type="submit" type="primary" :disabled="form.mode === 'APP_BOT' && !authorizedChats.includes(form.chatId ?? '')" :loading="busy">{{ t('保存群告警设置', 'Save group alert settings') }}</el-button>
     </el-form>
   </section>
 </template>
