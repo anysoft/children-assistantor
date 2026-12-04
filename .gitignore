@@ -3,6 +3,7 @@ target/
 *.iml
 .DS_Store
 .env
+/refresh.response
 logs/
 data/private-health/
 data/mysql/
@@ -12,4 +13,5 @@ web/dist/
 web/test-results/
 web/test-results-activity-recheck/
 web/playwright-report/
+update.sh
 updata.sh

@@ -3,6 +3,10 @@
 
 以儿童为中心的健康成长与家庭管理平台。仓库包含 Spring Boot API、Vue Web 家庭端/管理端、MySQL migrations，以及可收发群消息和图文告警的飞书机器人。
 
+## API Key 与 Agent 接入
+
+账号设置可为 Agent 创建按儿童、操作权限和有效期授权的 API Key，完整密钥仅展示一次，支持撤销和调用审计。独立 `/api/v1/agent` 接口支持儿童档案、每日记录、成长测量、任务、告警和课表；每次调用继续校验账号与当前儿童成员权限。部署前须执行至 V038；授权模型、接口和调用示例见 [Agent API 接入文档](docs/agent-api.md)。
+
 ## Reports & Longitudinal Record Core V1（Phase 14B）
 
 V033 接入 15 类报告、不可变快照与历史修订、数据库异步任务、儿童时区计划、私有中文 PDF/HTML/JSON、报告通知和重要事件长期档案。家庭入口为儿童菜单“报告”，管理入口为 `/admin/reports`。部署前按顺序执行到 V033，或在新空库执行 `sqls/full_schema.sql`，不要在已有库重复执行全量脚本。

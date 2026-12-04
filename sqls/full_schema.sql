@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- children-assistantor 当前完整数据库结构（MySQL 8.0+），可独立初始化新库。
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS=0;
@@ -708,6 +709,10 @@ CREATE TABLE recipe (
  recipe_code VARCHAR(64) NULL,
  name_cn VARCHAR(500) NULL,
  name_en VARCHAR(500) NULL,
+ breakfast BOOLEAN NOT NULL DEFAULT FALSE,
+ main_meal BOOLEAN NOT NULL DEFAULT FALSE,
+ school BOOLEAN NOT NULL DEFAULT FALSE,
+ home BOOLEAN NOT NULL DEFAULT FALSE,
  recipe_type VARCHAR(64) NULL,
  description TEXT NULL,
  instructions TEXT NULL,
@@ -2541,3 +2546,54 @@ INSERT INTO schema_version(version, description)
 VALUES ('V035', 'Repair UTF-8 activity seed labels')
 ON DUPLICATE KEY UPDATE version = 'V035';
 COMMIT;
+
+INSERT INTO schema_version(version, description) VALUES ('V036', 'Recipe meal and location labels') ON DUPLICATE KEY UPDATE version = 'V036';
+
+SET NAMES utf8mb4;
+START TRANSACTION;
+UPDATE allergen_definition SET name_cn='牛奶' WHERE allergen_code='MILK' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('牛奶' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='MILK' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='蛋' WHERE allergen_code='EGG' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('蛋' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='EGG' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='花生' WHERE allergen_code='PEANUT' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('花生' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='PEANUT' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='树坚果' WHERE allergen_code='TREE_NUT' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('树坚果' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='TREE_NUT' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='大豆' WHERE allergen_code='SOY' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('大豆' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='SOY' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='小麦' WHERE allergen_code='WHEAT' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('小麦' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='WHEAT' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='鱼' WHERE allergen_code='FISH' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('鱼' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='FISH' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='甲壳类/贝类' WHERE allergen_code='SHELLFISH' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('甲壳类/贝类' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='SHELLFISH' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='芝麻' WHERE allergen_code='SESAME' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('芝麻' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='SESAME' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET name_cn='其他' WHERE allergen_code='OTHER' AND BINARY name_cn=BINARY CONVERT(CONVERT(CAST('其他' AS BINARY) USING latin1) USING utf8mb4);
+UPDATE allergen_definition SET description='标准化过敏原定义' WHERE allergen_code='OTHER' AND BINARY description=BINARY CONVERT(CONVERT(CAST('标准化过敏原定义' AS BINARY) USING latin1) USING utf8mb4);
+INSERT INTO schema_version(version, description) VALUES ('V037','Repair allergen seed encoding') ON DUPLICATE KEY UPDATE version='V037';
+COMMIT;
+
+
+-- V038: Scoped Agent API keys
+CREATE TABLE auth_api_key (
+ id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL,
+ name VARCHAR(64) NOT NULL,
+ prefix VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Public display prefix only',
+ token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'SHA-256; never stores the original key',
+ scopes VARCHAR(512) NOT NULL COMMENT 'Explicit comma-separated scope codes',
+ child_ids TEXT NOT NULL COMMENT 'Explicit comma-separated child IDs; never a wildcard',
+ expires_at DATETIME(3) NOT NULL COMMENT 'UTC',
+ revoked_at DATETIME(3) NULL COMMENT 'UTC',
+ created_at DATETIME(3) NOT NULL COMMENT 'UTC',
+ last_used_at DATETIME(3) NULL COMMENT 'UTC',
+ last_used_ip VARCHAR(64) NULL,
+ PRIMARY KEY(id),
+ UNIQUE KEY uk_api_key_hash(token_hash),
+ KEY idx_api_key_user_created(user_id,created_at),
+ KEY idx_api_key_user_active(user_id,revoked_at,expires_at),
+ CONSTRAINT fk_api_key_user FOREIGN KEY(user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Scoped Agent API credentials';
+
+INSERT INTO schema_version(version,description) VALUES('V038','Scoped Agent API keys');

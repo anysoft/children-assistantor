@@ -1,0 +1,1513 @@
+{
+  "schoolName": "文理二小",
+  "status": "PENDING_IMPORT",
+  "reason": "食品目录为空；菜谱接口要求原料及用量；当前账号无食品维护权限。图片没有配方与份量，未编造。",
+  "deduplication": "相同菜名合并；肉沫统一为肉末；不同名称和做法保留。每个截图内重复的主食和水果在转录阶段已合并。",
+  "items": [
+    {
+      "nameCn": "可乐鸡中翅",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        7,
+        9
+      ],
+      "sourceNames": [
+        "可乐鸡中翅"
+      ]
+    },
+    {
+      "nameCn": "黄豆炖牛展",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        4
+      ],
+      "sourceNames": [
+        "黄豆炖牛展"
+      ]
+    },
+    {
+      "nameCn": "菠萝咕噜肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "菠萝咕噜肉"
+      ]
+    },
+    {
+      "nameCn": "红烧排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        4,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "红烧排骨"
+      ]
+    },
+    {
+      "nameCn": "茄汁牛腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "茄汁牛腩"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉蒸排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        5
+      ],
+      "sourceNames": [
+        "蒜蓉蒸排骨"
+      ]
+    },
+    {
+      "nameCn": "支竹蒸腩肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "支竹蒸腩肉"
+      ]
+    },
+    {
+      "nameCn": "土豆丝炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        2,
+        7
+      ],
+      "sourceNames": [
+        "土豆丝炒肉"
+      ]
+    },
+    {
+      "nameCn": "水煮牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        5,
+        9
+      ],
+      "sourceNames": [
+        "水煮牛肉"
+      ]
+    },
+    {
+      "nameCn": "香菇蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "香菇蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "白菜猪肉炖豆腐",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        8
+      ],
+      "sourceNames": [
+        "白菜猪肉炖豆腐"
+      ]
+    },
+    {
+      "nameCn": "清炒冬瓜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        4
+      ],
+      "sourceNames": [
+        "清炒冬瓜"
+      ]
+    },
+    {
+      "nameCn": "肉末蒸水蛋",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        5,
+        6,
+        9
+      ],
+      "sourceNames": [
+        "肉沫蒸水蛋"
+      ]
+    },
+    {
+      "nameCn": "白萝卜丝炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "白萝卜丝炒肉"
+      ]
+    },
+    {
+      "nameCn": "手撕包菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "sourceNames": [
+        "手撕包菜"
+      ]
+    },
+    {
+      "nameCn": "白灼菜心",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "白灼菜心"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉皇帝菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "蒜蓉皇帝菜"
+      ]
+    },
+    {
+      "nameCn": "清炒娃娃菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "清炒娃娃菜"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉春菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "蒜蓉春菜"
+      ]
+    },
+    {
+      "nameCn": "米饭",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "米饭"
+      ]
+    },
+    {
+      "nameCn": "扬州炒饭",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "sourceNames": [
+        "扬州炒饭"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜玉米羊肉汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "胡萝卜玉米羊肉汤"
+      ]
+    },
+    {
+      "nameCn": "白萝卜黄豆排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "白萝卜黄豆排骨汤"
+      ]
+    },
+    {
+      "nameCn": "枸杞红枣鸽子汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1
+      ],
+      "sourceNames": [
+        "枸杞红枣鸽子汤"
+      ]
+    },
+    {
+      "nameCn": "海带黄豆筒骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        8
+      ],
+      "sourceNames": [
+        "海带黄豆筒骨汤"
+      ]
+    },
+    {
+      "nameCn": "木瓜花生排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        1,
+        5,
+        7
+      ],
+      "sourceNames": [
+        "木瓜花生排骨汤"
+      ]
+    },
+    {
+      "nameCn": "果冻橙",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        1,
+        2,
+        3
+      ],
+      "sourceNames": [
+        "果冻橙"
+      ]
+    },
+    {
+      "nameCn": "香梨",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "sourceNames": [
+        "香梨"
+      ]
+    },
+    {
+      "nameCn": "苹果",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "苹果"
+      ]
+    },
+    {
+      "nameCn": "香蕉",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "香蕉"
+      ]
+    },
+    {
+      "nameCn": "淮山炖牛展",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "淮山炖牛展"
+      ]
+    },
+    {
+      "nameCn": "云耳蒸排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        4,
+        6
+      ],
+      "sourceNames": [
+        "云耳蒸排骨"
+      ]
+    },
+    {
+      "nameCn": "香卤鸡腿",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "香卤鸡腿"
+      ]
+    },
+    {
+      "nameCn": "花生炖排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "花生炖排骨"
+      ]
+    },
+    {
+      "nameCn": "萝卜炖牛腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "萝卜炖牛腩"
+      ]
+    },
+    {
+      "nameCn": "肉末烧油豆腐",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "肉末烧油豆腐",
+        "肉沫烧油豆腐"
+      ]
+    },
+    {
+      "nameCn": "芹菜豆皮炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "芹菜豆皮炒肉"
+      ]
+    },
+    {
+      "nameCn": "青笋片炒牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "青笋片炒牛肉"
+      ]
+    },
+    {
+      "nameCn": "马蹄香菇蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "马蹄香菇蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "西红柿炒鸡蛋",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        3,
+        5,
+        8
+      ],
+      "sourceNames": [
+        "西红柿炒鸡蛋"
+      ]
+    },
+    {
+      "nameCn": "红烧冬瓜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        7
+      ],
+      "sourceNames": [
+        "红烧冬瓜"
+      ]
+    },
+    {
+      "nameCn": "清炒西兰花",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "清炒西兰花"
+      ]
+    },
+    {
+      "nameCn": "蒸水蛋",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "蒸水蛋"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉白菜苔",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        3
+      ],
+      "sourceNames": [
+        "蒜蓉白菜苔"
+      ]
+    },
+    {
+      "nameCn": "包菜丝",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "包菜丝"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉菜心",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "蒜蓉菜心"
+      ]
+    },
+    {
+      "nameCn": "云耳炒大白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "云耳炒大白菜"
+      ]
+    },
+    {
+      "nameCn": "冬瓜薏米大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "冬瓜薏米大骨汤"
+      ]
+    },
+    {
+      "nameCn": "莲藕大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        3,
+        6
+      ],
+      "sourceNames": [
+        "莲藕大骨汤"
+      ]
+    },
+    {
+      "nameCn": "冰糖雪梨糖水",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "sourceNames": [
+        "冰糖雪梨糖水"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜玉米筒骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2
+      ],
+      "sourceNames": [
+        "胡萝卜玉米筒骨汤"
+      ]
+    },
+    {
+      "nameCn": "茶树菇排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        2,
+        6
+      ],
+      "sourceNames": [
+        "茶树菇排骨汤"
+      ]
+    },
+    {
+      "nameCn": "土豆茄汁焖排腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        6
+      ],
+      "sourceNames": [
+        "土豆茄汁焖排腩"
+      ]
+    },
+    {
+      "nameCn": "糖醋排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "糖醋排骨"
+      ]
+    },
+    {
+      "nameCn": "花生炖肘子肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        8
+      ],
+      "sourceNames": [
+        "花生炖肘子肉"
+      ]
+    },
+    {
+      "nameCn": "咖喱牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        7
+      ],
+      "sourceNames": [
+        "咖喱牛肉"
+      ]
+    },
+    {
+      "nameCn": "香芋蒸排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "香芋蒸排骨"
+      ]
+    },
+    {
+      "nameCn": "莲藕蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        7
+      ],
+      "sourceNames": [
+        "莲藕蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "西兰花炒牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "西兰花炒牛肉"
+      ]
+    },
+    {
+      "nameCn": "冬瓜烩丸子",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "冬瓜烩丸子"
+      ]
+    },
+    {
+      "nameCn": "芹菜鹿茸菇炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "芹菜鹿茸菇炒肉"
+      ]
+    },
+    {
+      "nameCn": "冬瓜焖鸭",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        6
+      ],
+      "sourceNames": [
+        "冬瓜焖鸭"
+      ]
+    },
+    {
+      "nameCn": "包菜炒水晶粉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "包菜炒水晶粉"
+      ]
+    },
+    {
+      "nameCn": "肉末烧豆腐",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        4
+      ],
+      "sourceNames": [
+        "肉末烧豆腐",
+        "肉沫烧豆腐"
+      ]
+    },
+    {
+      "nameCn": "清炒土豆丝",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        5,
+        9
+      ],
+      "sourceNames": [
+        "清炒土豆丝"
+      ]
+    },
+    {
+      "nameCn": "云耳大白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "云耳大白菜"
+      ]
+    },
+    {
+      "nameCn": "蚝油麦菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "蚝油麦菜"
+      ]
+    },
+    {
+      "nameCn": "淮山大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "淮山大骨汤"
+      ]
+    },
+    {
+      "nameCn": "红枣枸杞乌鸡汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "红枣枸杞乌鸡汤"
+      ]
+    },
+    {
+      "nameCn": "红豆沙",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3,
+        7,
+        8
+      ],
+      "sourceNames": [
+        "红豆沙"
+      ]
+    },
+    {
+      "nameCn": "黄豆海带排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        3
+      ],
+      "sourceNames": [
+        "黄豆海带排骨汤"
+      ]
+    },
+    {
+      "nameCn": "土豆烧牛排腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "土豆烧牛排腩"
+      ]
+    },
+    {
+      "nameCn": "卤鸡中翅",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "卤鸡中翅"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜香菇蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4,
+        9
+      ],
+      "sourceNames": [
+        "胡萝卜香菇蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "沙姜鸡",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "沙姜鸡"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉千张牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "蒜蓉千张牛肉"
+      ]
+    },
+    {
+      "nameCn": "香芋蒸腩肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "香芋蒸腩肉"
+      ]
+    },
+    {
+      "nameCn": "金针菇沙茶牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "金针菇沙茶牛肉"
+      ]
+    },
+    {
+      "nameCn": "猪肉白菜炖粉条",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "猪肉白菜炖粉条"
+      ]
+    },
+    {
+      "nameCn": "蚂蚁上树",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4,
+        7
+      ],
+      "sourceNames": [
+        "蚂蚁上树"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉娃娃菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4,
+        6,
+        7,
+        8
+      ],
+      "sourceNames": [
+        "蒜蓉娃娃菜"
+      ]
+    },
+    {
+      "nameCn": "清炒大白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "清炒大白菜"
+      ]
+    },
+    {
+      "nameCn": "红枣枸杞鸽子汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "红枣枸杞鸽子汤"
+      ]
+    },
+    {
+      "nameCn": "莲藕花生大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4,
+        9
+      ],
+      "sourceNames": [
+        "莲藕花生大骨汤"
+      ]
+    },
+    {
+      "nameCn": "玉米萝卜排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "玉米萝卜排骨汤"
+      ]
+    },
+    {
+      "nameCn": "白萝卜黄豆大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        4
+      ],
+      "sourceNames": [
+        "白萝卜黄豆大骨汤"
+      ]
+    },
+    {
+      "nameCn": "桔子",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "sourceNames": [
+        "桔子"
+      ]
+    },
+    {
+      "nameCn": "乳汁烧排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "乳汁烧排骨"
+      ]
+    },
+    {
+      "nameCn": "黄豆烧牛展",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "黄豆烧牛展"
+      ]
+    },
+    {
+      "nameCn": "可乐鸡翅",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "可乐鸡翅"
+      ]
+    },
+    {
+      "nameCn": "茄汁土豆炖牛腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "茄汁土豆炖牛腩"
+      ]
+    },
+    {
+      "nameCn": "木耳蒸鸡",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "木耳蒸鸡"
+      ]
+    },
+    {
+      "nameCn": "清蒸狮子头",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "清蒸狮子头"
+      ]
+    },
+    {
+      "nameCn": "胡萝玉米蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "胡萝玉米蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "鹿茸菇胡萝卜炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "鹿茸菇胡萝卜炒肉"
+      ]
+    },
+    {
+      "nameCn": "地三鲜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5,
+        8
+      ],
+      "sourceNames": [
+        "地三鲜"
+      ]
+    },
+    {
+      "nameCn": "清炒春菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "清炒春菜"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉小白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "蒜蓉小白菜"
+      ]
+    },
+    {
+      "nameCn": "清炒皇帝菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "清炒皇帝菜"
+      ]
+    },
+    {
+      "nameCn": "羊肉汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "羊肉汤"
+      ]
+    },
+    {
+      "nameCn": "黄豆萝卜大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "黄豆萝卜大骨汤"
+      ]
+    },
+    {
+      "nameCn": "绿豆糖水",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5
+      ],
+      "sourceNames": [
+        "绿豆糖水"
+      ]
+    },
+    {
+      "nameCn": "茶树菇筒骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        5,
+        8
+      ],
+      "sourceNames": [
+        "茶树菇筒骨汤"
+      ]
+    },
+    {
+      "nameCn": "腐竹炖牛展",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "腐竹炖牛展"
+      ]
+    },
+    {
+      "nameCn": "青笋炒牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "青笋炒牛肉"
+      ]
+    },
+    {
+      "nameCn": "土豆炒肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "土豆炒肉"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜丝炒蛋",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "胡萝卜丝炒蛋"
+      ]
+    },
+    {
+      "nameCn": "清炒包菜丝",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "清炒包菜丝"
+      ]
+    },
+    {
+      "nameCn": "海带黄豆排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6
+      ],
+      "sourceNames": [
+        "海带黄豆排骨汤"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜玉米大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        6,
+        7
+      ],
+      "sourceNames": [
+        "胡萝卜玉米大骨汤"
+      ]
+    },
+    {
+      "nameCn": "奇异果",
+      "meal": "AFTERNOON_SNACK",
+      "sourceImages": [
+        6,
+        7
+      ],
+      "sourceNames": [
+        "奇异果"
+      ]
+    },
+    {
+      "nameCn": "酱烧排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "酱烧排骨"
+      ]
+    },
+    {
+      "nameCn": "金针菇炖排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "金针菇炖排骨"
+      ]
+    },
+    {
+      "nameCn": "白萝卜焖牛腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "白萝卜焖牛腩"
+      ]
+    },
+    {
+      "nameCn": "肉末豆腐",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "肉沫豆腐"
+      ]
+    },
+    {
+      "nameCn": "香芋粉蒸肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "香芋粉蒸肉"
+      ]
+    },
+    {
+      "nameCn": "洋葱炒牛肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "洋葱炒牛肉"
+      ]
+    },
+    {
+      "nameCn": "木须肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "木须肉"
+      ]
+    },
+    {
+      "nameCn": "西红柿炒菜花",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "西红柿炒菜花"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉大白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "蒜蓉大白菜"
+      ]
+    },
+    {
+      "nameCn": "鹿茸菇筒骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "鹿茸菇筒骨汤"
+      ]
+    },
+    {
+      "nameCn": "红枣乌鸡汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        7
+      ],
+      "sourceNames": [
+        "红枣乌鸡汤"
+      ]
+    },
+    {
+      "nameCn": "茄汁土豆烧牛腩",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "茄汁土豆烧牛腩"
+      ]
+    },
+    {
+      "nameCn": "葱姜蒸鸡",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "葱姜蒸鸡"
+      ]
+    },
+    {
+      "nameCn": "清蒸排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "清蒸排骨"
+      ]
+    },
+    {
+      "nameCn": "白萝卜炖牛展",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "白萝卜炖牛展"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜玉米蒸肉饼",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "胡萝卜玉米蒸肉饼"
+      ]
+    },
+    {
+      "nameCn": "卤香鸡腿",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "卤香鸡腿"
+      ]
+    },
+    {
+      "nameCn": "芋头蒸腩肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "芋头蒸腩肉"
+      ]
+    },
+    {
+      "nameCn": "地瓜粉蒸肉",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "地瓜粉蒸肉"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜青豆炒肉丁",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "胡萝卜青豆炒肉丁"
+      ]
+    },
+    {
+      "nameCn": "清炒小白菜",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8,
+        9
+      ],
+      "sourceNames": [
+        "清炒小白菜"
+      ]
+    },
+    {
+      "nameCn": "白萝卜煲牛骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        8
+      ],
+      "sourceNames": [
+        "白萝卜煲牛骨汤"
+      ]
+    },
+    {
+      "nameCn": "黄豆炖牛腱子",
+      "meal": "LUNCH",
+      "sourceImages": [
+        9
+      ],
+      "sourceNames": [
+        "黄豆炖牛腱子"
+      ]
+    },
+    {
+      "nameCn": "蒜蓉木耳蒸排骨",
+      "meal": "LUNCH",
+      "sourceImages": [
+        9
+      ],
+      "sourceNames": [
+        "蒜蓉木耳蒸排骨"
+      ]
+    },
+    {
+      "nameCn": "芹菜炒豆干",
+      "meal": "LUNCH",
+      "sourceImages": [
+        9
+      ],
+      "sourceNames": [
+        "芹菜炒豆干"
+      ]
+    },
+    {
+      "nameCn": "胡萝卜玉米排骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        9
+      ],
+      "sourceNames": [
+        "胡萝卜玉米排骨汤"
+      ]
+    },
+    {
+      "nameCn": "白萝卜大骨汤",
+      "meal": "LUNCH",
+      "sourceImages": [
+        9
+      ],
+      "sourceNames": [
+        "白萝卜大骨汤"
+      ]
+    }
+  ]
+}

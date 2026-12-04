@@ -20,8 +20,28 @@ const roles:{value:ChildRole;label:string;description:string}[]=[{value:'CHILD_A
 async function load(){if(childId.value)members.value=await memberApi.list(childId.value)}
 function openInvite(){Object.assign(inviteForm,{invitee:'',relationType:'OTHER',memberRole:'GUARDIAN',expiresInHours:72});step.value=0;created.value=null;inviteDialog.value=true}
 function next(){if(step.value===2)return invite();step.value++}
-async function invite(){created.value=await memberApi.invite(childId.value,inviteForm);ElMessage.success('邀请已创建')}
-async function copy(){if(created.value?.inviteUrl){await navigator.clipboard.writeText(created.value.inviteUrl);ElMessage.success('邀请链接已复制')}}
+async function invite() {
+  const invitation = await memberApi.invite(childId.value, inviteForm)
+  if (invitation.inviteUrl) {
+    const { pathname } = new URL(invitation.inviteUrl, window.location.origin)
+    invitation.inviteUrl = /^\/invite\/[A-Za-z0-9_-]+$/.test(pathname)
+      ? new URL(pathname, window.location.origin).href
+      : undefined
+  }
+  created.value = invitation
+  ElMessage.success('邀请已创建')
+}
+
+async function copy() {
+  const url = created.value?.inviteUrl
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('邀请链接已复制')
+  } catch {
+    ElMessage.info('当前浏览器无法自动复制，请选中邀请链接手动复制')
+  }
+}
 function canEdit(member:ChildMember){return isOwner.value?member.memberRole!=='CHILD_OWNER':currentRole.value==='CHILD_ADMIN'&&!['CHILD_OWNER','CHILD_ADMIN'].includes(member.memberRole)}
 function canTransfer(member:ChildMember){return isOwner.value&&member.memberRole!=='CHILD_OWNER'}
 function openEdit(member:ChildMember){editing.value=member;Object.assign(editForm,{relationType:member.relationType,memberRole:member.memberRole,displayName:member.displayName||'',isPrimary:member.primary});editDialog.value=true}

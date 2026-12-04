@@ -7,7 +7,7 @@ import { nutritionApi, type Food, type FoodDetail } from '@/api/nutrition'
 import { planningApi, type Recipe, type RecipeDetail, type RecipeIngredient, type RecipeInput } from '@/api/planning'
 
 const recipeTypes: Record<string, string> = {
-  BREAKFAST: '早餐', MAIN_DISH: '主菜', SIDE_DISH: '配菜', SOUP: '汤',
+  MAIN_DISH: '主菜', SIDE_DISH: '配菜', SOUP: '汤',
   SNACK: '加餐', DESSERT: '甜点', DRINK: '饮品', STAPLE: '主食', OTHER: '其他',
 }
 const difficulties: Record<string, string> = { EASY: '简单', MEDIUM: '中等', HARD: '进阶' }
@@ -15,6 +15,11 @@ const units = { G: '克', ML: '毫升', SERVING: '份', PREPARED_ML: '冲调后�
 const safetyLabels: Record<string, string> = { SAFE: '未发现冲突', CONFLICT: '存在过敏冲突', UNKNOWN: '过敏信息未知' }
 const route = useRoute()
 const childId = computed(() => String(route.params.childId))
+const meal = ref<'breakfast' | 'mainMeal'>()
+const place = ref<'school' | 'home'>()
+function labels(r: Recipe) {
+  return [r.breakfast && '早餐', r.mainMeal && '午餐/晚餐', r.school && '学校', r.home && '家里'].filter(Boolean).join(' · ')
+}
 const recipes = ref<Recipe[]>([])
 const safety = ref<Record<string, string>>({})
 const loading = ref(false)
@@ -22,7 +27,7 @@ const error = ref('')
 const query = ref('')
 const visibleRecipes = computed(() => {
   const term = query.value.trim().toLowerCase()
-  return recipes.value.filter(recipe => recipe.nameCn.toLowerCase().includes(term))
+  return recipes.value.filter(recipe => (!meal.value || recipe[meal.value]) && (!place.value || recipe[place.value]) && recipe.nameCn.toLowerCase().includes(term))
 })
 const detail = ref<RecipeDetail>()
 const detailOpen = ref(false)
@@ -193,6 +198,14 @@ watch(childId, () => {
       <el-button type="primary" @click="startNew">新建菜谱</el-button>
     </div>
     <el-alert title="过敏信息未知时，请先核对所有原料。菜谱建议不能替代医生诊断。" type="warning" :closable="false" />
+    <div v-if="recipes.length" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <el-select v-model="meal" clearable placeholder="全部餐次" aria-label="适用餐次" style="width:160px">
+        <el-option label="早餐" value="breakfast"/><el-option label="午餐/晚餐" value="mainMeal"/>
+      </el-select>
+      <el-select v-model="place" clearable placeholder="全部场景" aria-label="适用场景" style="width:160px">
+        <el-option label="学校" value="school"/><el-option label="家里" value="home"/>
+      </el-select>
+    </div>
     <el-input v-if="recipes.length" v-model="query" class="search" aria-label="搜索菜谱" placeholder="按名称搜索菜谱" clearable />
     <el-alert v-if="error" :title="error" type="error" :closable="false">
       <el-button link @click="load">重试</el-button>
@@ -208,6 +221,7 @@ watch(childId, () => {
             {{ safetyLabels[safety[recipe.id]] || '检查中' }}
           </el-tag>
         </div>
+        <p v-if="labels(recipe)">{{ labels(recipe) }}</p>
         <p>{{ recipeTypes[recipe.recipeType] }} · {{ difficulties[recipe.difficulty] }} · {{ recipe.servingCount }} 份</p>
         <p>{{ recipe.visibility === 'SYSTEM' ? (recipe.verified ? '系统已核验' : '系统菜谱 · 未核验') : '我的菜谱' }}</p>
         <p v-if="recipe.description">{{ recipe.description }}</p>
@@ -240,7 +254,15 @@ watch(childId, () => {
       <el-form v-if="form" label-position="top" :disabled="saving" @submit.prevent="save">
         <el-form-item label="菜谱名称" required><el-input v-model="form.nameCn" maxlength="500" /></el-form-item>
         <div class="fields">
-          <el-form-item label="类别"><el-select v-model="form.recipeType"><el-option v-for="(name, key) in recipeTypes" :key="key" :label="name" :value="key" /></el-select></el-form-item>
+          <el-form-item label="适用餐次">
+            <el-checkbox v-model="form.breakfast">早餐</el-checkbox>
+            <el-checkbox v-model="form.mainMeal">午餐/晚餐</el-checkbox>
+          </el-form-item>
+          <el-form-item label="适用场景">
+            <el-checkbox v-model="form.school">学校</el-checkbox>
+            <el-checkbox v-model="form.home">家里</el-checkbox>
+          </el-form-item>
+          <el-form-item label="菜品类型"><el-select v-model="form.recipeType"><el-option v-for="(name, key) in recipeTypes" :key="key" :label="name" :value="key" /></el-select></el-form-item>
           <el-form-item label="难度"><el-select v-model="form.difficulty"><el-option v-for="(name, key) in difficulties" :key="key" :label="name" :value="key" /></el-select></el-form-item>
           <el-form-item label="成品份数"><el-input-number v-model="form.servingCount" :min="0.000001" /></el-form-item>
           <el-form-item label="准备时间（分钟）"><el-input-number v-model="form.prepMinutes" :min="0" :precision="0" /></el-form-item>

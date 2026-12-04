@@ -2,6 +2,8 @@
 
 MySQL 8.0+，InnoDB，utf8mb4。
 
+最新迁移为 V038：在 V036 菜谱标签、V037 过敏原编码修复之后新增 `auth_api_key`，支持按儿童和操作范围授权的 Agent API Key。部署此功能前须按序执行缺失迁移；已有数据卷不会自动升级。新库的 `full_schema.sql` 和 Compose 初始化链已同步。API Key 数据库存摘要、时间使用 UTC，接入说明见 [Agent API](../docs/agent-api.md)。
+
 Phase 14B 最新为 V033：在 V031–V032 Notification Core 后新增报告模板/章节、设置、报告、不可变快照、生成作业和私有导出索引，共 8 张表。新空库全量脚本与 V001–V033 顺序升级均已实际验证：129 张表、33 个版本，列与索引差异 0。15 类报告模板有种子；没有医学标准种子。以下 Phase 12 内容为历史验收记录，不代表最新迁移上限。
 
 最新增量已续至 V030：V029 Development/Behavior/Learning/School/Assessment 17 张结构化表，V030 可空兴趣开始日期。V029 仅预置领域与学科分类及 DEVELOPMENT_STANDARD_MANAGE 权限，不预置未经核验的里程碑年龄表。V022–V028 为 Medical Visit、儿童保健与共享附件。部署前按序执行缺失迁移。

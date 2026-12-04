@@ -44,6 +44,9 @@ services:
       - ./sqls/upgrade/V033__reports_core.sql:/docker-entrypoint-initdb.d/033.sql:ro
       - ./sqls/upgrade/V034__nutrition_seed_charset.sql:/docker-entrypoint-initdb.d/034.sql:ro
       - ./sqls/upgrade/V035__activity_seed_charset.sql:/docker-entrypoint-initdb.d/035.sql:ro
+      - ./sqls/upgrade/V036__recipe_labels.sql:/docker-entrypoint-initdb.d/036.sql:ro
+      - ./sqls/upgrade/V037__allergen_charset.sql:/docker-entrypoint-initdb.d/037.sql:ro
+      - ./sqls/upgrade/V038__agent_api_keys.sql:/docker-entrypoint-initdb.d/038.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
       interval: 5s

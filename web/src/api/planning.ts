@@ -4,7 +4,7 @@ export interface Allergen{id:EntityId;allergenCode:string;nameCn:string;nameEn?:
 export interface Allergy{id:EntityId;allergenId:EntityId;allergyStatus:string;severityLevel:string;diagnosisSource:string;avoidanceLevel:string;medicalNote?:string}
 export interface Reaction{id:EntityId;eventAt:string;symptomSummary:string;severityLevel:string}
 export interface Plan{id:EntityId;startDate:string;endDate:string;planStatus:string;generationType:string;generationExplanation?:string}
-export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;recipeType:string;description?:string;prepMinutes?:number;cookMinutes?:number;difficulty:string;servingCount:number;visibility:string;verified:boolean}
+export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;breakfast?:boolean;mainMeal?:boolean;school?:boolean;home?:boolean;recipeType:string;description?:string;prepMinutes?:number;cookMinutes?:number;difficulty:string;servingCount:number;visibility:string;verified:boolean}
 export interface RecipeIngredient {
   foodId: EntityId
   amount: number

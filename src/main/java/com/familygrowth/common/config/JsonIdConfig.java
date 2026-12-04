@@ -22,7 +22,7 @@ public class JsonIdConfig {
         IdentifierSerializer(boolean identifier){this.identifier=identifier;}
         @Override public ValueSerializer<?> createContextual(SerializationContext context,BeanProperty property){
             String name=property==null?"":property.getName();
-            return new IdentifierSerializer(name.equals("id")||name.endsWith("Id")||name.endsWith("By"));
+            return new IdentifierSerializer(name.equals("id")||name.endsWith("Id")||name.endsWith("Ids")||name.endsWith("By"));
         }
         @Override public void serialize(Long value,JsonGenerator generator,SerializationContext context){
             if(identifier||value>9007199254740991L||value< -9007199254740991L)generator.writeString(value.toString());
