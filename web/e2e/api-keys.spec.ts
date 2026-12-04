@@ -18,6 +18,7 @@ test('API Key creation, one-time display and revocation with isolated mock data'
   let denied = false
   let submitted: Record<string, any> | null = null
   await page.addInitScript(() => {
+    localStorage.setItem('ui-language', 'zh')
     localStorage.setItem('accessToken', 'mock-session-token')
     localStorage.setItem('user', JSON.stringify({id: '1', username: 'browser-test', nickname: '测试家长', platformRoles: []}))
   })
@@ -45,6 +46,7 @@ test('API Key creation, one-time display and revocation with isolated mock data'
   })
 
   await page.goto('/app/account')
+  await page.getByRole('tab', {name:'API 授权'}).click()
   await expect(page.getByRole('heading', {name: 'API Key · Agent 接入'})).toBeVisible()
   await page.getByRole('button', {name: '创建 API Key', exact: true}).click()
   const form = page.getByRole('dialog', {name: '创建 API Key', exact: true})
@@ -78,6 +80,7 @@ test('API Key creation, one-time display and revocation with isolated mock data'
   await expect(page.getByRole('textbox', {name: '完整 API Key'})).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(secret)
   await page.reload()
+  await page.getByRole('tab', {name:'API 授权'}).click()
   await expect(page.getByText('家庭关爱助手', {exact: true})).toBeVisible()
   await expect(page.locator('.api-key-manager .el-loading-mask')).toBeHidden()
   await expect(page.getByRole('textbox', {name: '完整 API Key'})).toHaveCount(0)
@@ -89,4 +92,47 @@ test('API Key creation, one-time display and revocation with isolated mock data'
   await page.getByRole('button', {name: '撤销密钥', exact: true}).click()
   await expect(page.getByText('已撤销', {exact: true})).toBeVisible()
   await expect(page.getByRole('button', {name: '撤销', exact: true})).toHaveCount(0)
+})
+
+test('账号范围下按分类勾选、全选与缩小已有密钥权限', async ({page}) => {
+  const options = [
+    {code: 'GET:/children/{childId}/temperatures', category: '体温', label: '查询体温', effect: 'READ', accountOnly: false},
+    {code: 'POST:/children/{childId}/temperatures', category: '体温', label: '新增体温', effect: 'WRITE', accountOnly: false},
+    {code: 'GET:/notifications', category: '通知', label: '查看通知', effect: 'READ', accountOnly: true},
+  ].map(o => ({...o, description: o.code}))
+  const key = {id: '1', name: '关爱记录助手', prefix: 'ca_demo', status: 'ACTIVE', childIds: ['10'], accountWide: false,
+    scopes: [options[0].code], createdAt: '2026-12-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z'}
+  let updated: any
+  await page.addInitScript(() => {
+    localStorage.setItem('ui-language', 'zh')
+    localStorage.setItem('accessToken', 'test-token')
+    localStorage.setItem('user', JSON.stringify({id:'1',username:'parent',platformRoles:[]}))
+  })
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    let data: unknown = {}
+    if (path.endsWith('/me/api-keys/scopes')) data = options
+    else if (path.endsWith('/me/api-keys')) data = [key]
+    else if (path.endsWith('/me/api-keys/1/permissions')) { updated = route.request().postDataJSON(); Object.assign(key, updated) }
+    else if (path.endsWith('/me/children')) data = [{childId:'10',name:'小禾',memberRole:'CHILD_OWNER'}]
+    await route.fulfill({json: {code:0,message:'success',data}})
+  })
+  await page.goto('/app/account')
+  await page.getByRole('tab', {name:'API 授权'}).click()
+  await page.getByRole('button', {name:'配置权限'}).click()
+  const dialog = page.getByRole('dialog', {name:'配置 API Key 权限'})
+  await dialog.getByText('整个账号', {exact:true}).click()
+  await dialog.getByText('全选可授权操作', {exact:true}).click()
+  await expect(dialog.getByText('3 项已选')).toBeVisible()
+  await dialog.getByRole('button',{name:'保存授权'}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(updated.accountWide).toBe(true)
+  expect(updated.scopes.sort()).toEqual(options.map(s => s.code).sort())
+  expect(updated.childIds).toEqual([])
+  await page.getByRole('button', {name:'配置权限'}).click()
+  await dialog.getByPlaceholder('搜索分类、操作或接口路径').fill('体温')
+  await dialog.getByText('全选本组匹配项', {exact:true}).click()
+  await dialog.getByRole('button',{name:'保存授权'}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(updated.scopes).toEqual(['GET:/notifications'])
 })

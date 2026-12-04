@@ -59,15 +59,15 @@ public class AgentController {
     private final CourseService courses;
     private final ScheduleService schedules;
 
-    public record AgentIdentity(Long apiKeyId, String name, Set<String> scopes, Set<Long> childIds) {}
+    public record AgentIdentity(Long apiKeyId, String name, Set<String> scopes, Set<Long> childIds, boolean accountWide) {}
 
     @Operation(summary = "查询当前 API Key 的授权范围")
     @GetMapping("/me")
     public ApiResponse<AgentIdentity> me() {
         ApiKeyContext key = SecurityUtils.currentApiKey();
         Set<Long> available = members.myChildren().stream()
-                .map(MyChildView::childId).filter(key.childIds()::contains).collect(Collectors.toSet());
-        return ApiResponse.success(new AgentIdentity(key.id(), key.name(), key.scopes(), Set.copyOf(available)));
+                .map(MyChildView::childId).filter(key::includesChild).collect(Collectors.toSet());
+        return ApiResponse.success(new AgentIdentity(key.id(), key.name(), key.scopes(), Set.copyOf(available), key.accountWide()));
     }
 
     @Operation(summary = "查询 API Key 可读取的儿童")
@@ -76,7 +76,7 @@ public class AgentController {
         ApiKeyContext key = SecurityUtils.currentApiKey();
         key.requireScope("CHILD_READ");
         return ApiResponse.success(members.myChildren().stream()
-                .filter(child -> key.childIds().contains(child.childId()))
+                .filter(child -> key.includesChild(child.childId()))
                 .filter(child -> permissions.can(child.memberRole(), ChildAction.VIEW_PROFILE)).toList());
     }
 

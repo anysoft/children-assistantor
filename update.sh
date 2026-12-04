@@ -10,7 +10,8 @@ for filename in \
   V038__agent_api_keys.sql \
   V039__child_alert_route.sql \
   V040__child_command_bot.sql \
-  V041__app_bot_alert_chat.sql
+  V041__app_bot_alert_chat.sql \
+  V042__family_food.sql
 do
   if [ ! -s "sqls/upgrade/$filename" ]; then
     echo "Missing migration: $filename" >&2

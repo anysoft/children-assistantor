@@ -8,7 +8,7 @@ export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;breakfast?:b
 export interface RecipeIngredient {
   foodId: EntityId
   amount: number
-  unit: 'G' | 'ML' | 'SERVING' | 'PREPARED_ML'
+  unit: 'PIECE' | 'G' | 'ML' | 'SERVING' | 'PREPARED_ML'
   servingId?: EntityId | null
   optional: boolean
   sortOrder: number

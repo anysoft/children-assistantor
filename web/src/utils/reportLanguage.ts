@@ -1,3 +1,4 @@
+import { labelOrText } from './labels'
 import { language } from './language'
 
 const titles: Record<string, string> = {
@@ -51,15 +52,17 @@ const labels: Record<string, string> = {
 }
 
 export function reportLines(lines: string[]) {
-  if (language.value === 'zh') return lines
+  const english = language.value === 'en'
   return lines.map(line => {
-    if (line === '本周期没有可展示的新记录；未记录不代表数值为零。') return 'No new records to display for this period.'
+    if (english && line === '本周期没有可展示的新记录；未记录不代表数值为零。') return 'No new records to display for this period.'
     return line.split('  ·  ').map(field => {
       const separator = field.indexOf('：')
-      if (separator < 0) return labels[field] ?? field
+      if (separator < 0) return english ? labels[field] ?? field : field
       const label = field.slice(0, separator)
       const value = field.slice(separator + 1)
-      return labels[label] ? `${labels[label]}: ${value === '未记录' ? 'Not recorded' : value}` : field
+      const formatted = ['单位', '观察状态', '接送状态', '任务状态', '诊断来源'].includes(label) ? labelOrText(value) : value
+      if (!english) return label + '：' + formatted
+      return labels[label] ? `${labels[label]}: ${value === '未记录' ? 'Not recorded' : formatted}` : field
     }).join('  ·  ')
   })
 }

@@ -1,0 +1,393 @@
+# Category, HTTP method, original path under /api/v1, label, effect, child path variable, platform authorities (any)
+体检	GET	/children/{childId}/physical-exam-metric-definitions	查看体检指标定义	READ	childId	-
+体检	GET	/children/{childId}/physical-exams	查看体检	READ	childId	-
+体检	POST	/children/{childId}/physical-exams	新增体检	WRITE	childId	-
+体检	DELETE	/physical-exams/{id}	删除体检	WRITE	-	-
+体检	GET	/physical-exams/{id}	查看体检	READ	-	-
+体检	PUT	/physical-exams/{id}	设置体检	WRITE	-	-
+体检	POST	/physical-exams/{id}/metrics	新增体检 · 指标	WRITE	-	-
+健康附件	GET	/children/{childId}/health-attachments	查看健康附件	READ	childId	-
+健康附件	POST	/children/{childId}/health-attachments	新增健康附件	WRITE	childId	-
+健康附件	DELETE	/health-attachments/{id}	删除健康附件	WRITE	-	-
+健康附件	GET	/health-attachments/{id}/download	查看健康附件 · 下载	READ	-	-
+儿童档案	GET	/children	分页查询儿童	READ	-	-
+儿童档案	POST	/children	创建儿童档案	WRITE	-	-
+儿童档案	DELETE	/children/{id}	逻辑删除儿童	WRITE	id	-
+儿童档案	GET	/children/{id}	查询儿童档案	READ	id	-
+儿童档案	PUT	/children/{id}	修改儿童档案	WRITE	id	-
+发展与学习	DELETE	/behavior-observations/{id}	删除行为观察	WRITE	-	-
+发展与学习	GET	/behavior-observations/{id}	查看行为观察	READ	-	-
+发展与学习	PUT	/behavior-observations/{id}	设置行为观察	WRITE	-	-
+发展与学习	GET	/children/{childId}/behavior-observations	查看行为观察	READ	childId	-
+发展与学习	POST	/children/{childId}/behavior-observations	新增行为观察	WRITE	childId	-
+发展与学习	GET	/children/{childId}/development-assessments	查看发展评估	READ	childId	-
+发展与学习	POST	/children/{childId}/development-assessments	新增发展评估	WRITE	childId	-
+发展与学习	GET	/children/{childId}/development/definitions	查看定义	READ	childId	-
+发展与学习	GET	/children/{childId}/development/milestone-observations	查看里程碑观察	READ	childId	-
+发展与学习	POST	/children/{childId}/development/milestone-observations	新增里程碑观察	WRITE	childId	-
+发展与学习	GET	/children/{childId}/development/milestones	查看里程碑	READ	childId	-
+发展与学习	POST	/children/{childId}/development/practice-tasks	新增练习任务	WRITE	childId	-
+发展与学习	GET	/children/{childId}/development/setting	查看设置	READ	childId	-
+发展与学习	PUT	/children/{childId}/development/setting	设置设置	WRITE	childId	-
+发展与学习	GET	/children/{childId}/development/summary	查看概览	READ	childId	-
+发展与学习	GET	/children/{childId}/development/trend	查看趋势	READ	childId	-
+发展与学习	GET	/children/{childId}/emotion-observations	查看情绪观察	READ	childId	-
+发展与学习	POST	/children/{childId}/emotion-observations	新增情绪观察	WRITE	childId	-
+发展与学习	GET	/children/{childId}/interests	查看兴趣	READ	childId	-
+发展与学习	POST	/children/{childId}/interests	新增兴趣	WRITE	childId	-
+发展与学习	GET	/children/{childId}/learning-observations	查看学习观察	READ	childId	-
+发展与学习	POST	/children/{childId}/learning-observations	新增学习观察	WRITE	childId	-
+发展与学习	GET	/children/{childId}/learning-profiles	查看学习档案	READ	childId	-
+发展与学习	POST	/children/{childId}/learning-profiles	新增学习档案	WRITE	childId	-
+发展与学习	GET	/children/{childId}/school-adaptation	查看学校适应	READ	childId	-
+发展与学习	POST	/children/{childId}/school-adaptation	新增学校适应	WRITE	childId	-
+发展与学习	GET	/children/{childId}/school-profiles	查看学校档案	READ	childId	-
+发展与学习	POST	/children/{childId}/school-profiles	新增学校档案	WRITE	childId	-
+发展与学习	GET	/children/{childId}/social-observations	查看社交观察	READ	childId	-
+发展与学习	POST	/children/{childId}/social-observations	新增社交观察	WRITE	childId	-
+发展与学习	GET	/children/{childId}/subject-progress	查看学科进度	READ	childId	-
+发展与学习	POST	/children/{childId}/subject-progress	新增学科进度	WRITE	childId	-
+发展与学习	DELETE	/development-assessments/{id}	删除发展评估	WRITE	-	-
+发展与学习	GET	/development-assessments/{id}	查看发展评估	READ	-	-
+发展与学习	PUT	/development-assessments/{id}	设置发展评估	WRITE	-	-
+发展与学习	POST	/development-assessments/{id}/domain-scores	新增发展评估 · 领域得分	WRITE	-	-
+发展与学习	DELETE	/emotion-observations/{id}	删除情绪观察	WRITE	-	-
+发展与学习	GET	/emotion-observations/{id}	查看情绪观察	READ	-	-
+发展与学习	PUT	/emotion-observations/{id}	设置情绪观察	WRITE	-	-
+发展与学习	DELETE	/interests/{id}	删除兴趣	WRITE	-	-
+发展与学习	GET	/interests/{id}	查看兴趣	READ	-	-
+发展与学习	PUT	/interests/{id}	设置兴趣	WRITE	-	-
+发展与学习	DELETE	/learning-observations/{id}	删除学习观察	WRITE	-	-
+发展与学习	GET	/learning-observations/{id}	查看学习观察	READ	-	-
+发展与学习	PUT	/learning-observations/{id}	设置学习观察	WRITE	-	-
+发展与学习	DELETE	/learning-profiles/{id}	删除学习档案	WRITE	-	-
+发展与学习	GET	/learning-profiles/{id}	查看学习档案	READ	-	-
+发展与学习	PUT	/learning-profiles/{id}	设置学习档案	WRITE	-	-
+发展与学习	DELETE	/milestone-observations/{id}	删除里程碑观察	WRITE	-	-
+发展与学习	GET	/milestone-observations/{id}	查看里程碑观察	READ	-	-
+发展与学习	DELETE	/school-adaptation/{id}	删除学校适应	WRITE	-	-
+发展与学习	GET	/school-adaptation/{id}	查看学校适应	READ	-	-
+发展与学习	PUT	/school-adaptation/{id}	设置学校适应	WRITE	-	-
+发展与学习	DELETE	/school-profiles/{id}	删除学校档案	WRITE	-	-
+发展与学习	GET	/school-profiles/{id}	查看学校档案	READ	-	-
+发展与学习	PUT	/school-profiles/{id}	设置学校档案	WRITE	-	-
+发展与学习	DELETE	/social-observations/{id}	删除社交观察	WRITE	-	-
+发展与学习	GET	/social-observations/{id}	查看社交观察	READ	-	-
+发展与学习	PUT	/social-observations/{id}	设置社交观察	WRITE	-	-
+发展与学习	DELETE	/subject-progress/{id}	删除学科进度	WRITE	-	-
+发展与学习	GET	/subject-progress/{id}	查看学科进度	READ	-	-
+发展与学习	PUT	/subject-progress/{id}	设置学科进度	WRITE	-	-
+后台 · 体检	GET	/admin/physical-exam-metric-definitions	查看体检指标定义	READ	-	PHYSICAL_METRIC_MANAGE
+后台 · 体检	POST	/admin/physical-exam-metric-definitions	新增体检指标定义	WRITE	-	PHYSICAL_METRIC_MANAGE
+后台 · 体检	GET	/admin/physical-exams	查看体检	READ	-	CHILD_READ
+后台 · 发展与学习	GET	/admin/development/definitions	查看定义	READ	-	DEVELOPMENT_STANDARD_MANAGE
+后台 · 发展与学习	POST	/admin/development/domains	新增领域	WRITE	-	DEVELOPMENT_STANDARD_MANAGE
+后台 · 发展与学习	GET	/admin/development/records	查看记录	READ	-	CHILD_READ
+后台 · 发展与学习	GET	/admin/development/records/{id}	查看记录	READ	-	CHILD_READ
+后台 · 发展与学习	POST	/admin/development/standards/import	标准 · 导入	WRITE	-	DEVELOPMENT_STANDARD_MANAGE
+后台 · 发展与学习	GET	/admin/development/standards/{id}/milestones	查看标准 · 里程碑	READ	-	DEVELOPMENT_STANDARD_MANAGE
+后台 · 发展与学习	POST	/admin/development/subjects	新增学科	WRITE	-	DEVELOPMENT_STANDARD_MANAGE
+后台 · 就医记录	GET	/admin/medical-visits	查看就医记录	READ	-	CHILD_READ
+后台 · 成长测量	GET	/admin/growth-records	查看成长测量	READ	-	CHILD_READ
+后台 · 成长测量	GET	/admin/growth-records/{id}/analysis	查看成长测量 · 分析	WRITE	-	CHILD_READ
+后台 · 报告与档案	GET	/admin/report-templates	查看报告模板	READ	-	REPORT_TEMPLATE_MANAGE
+后台 · 报告与档案	PUT	/admin/report-templates/{id}/enabled	设置报告模板 · 启停	WRITE	-	REPORT_TEMPLATE_MANAGE
+后台 · 报告与档案	POST	/admin/report-templates/{id}/versions	新增报告模板 · 版本	WRITE	-	REPORT_TEMPLATE_MANAGE
+后台 · 报告与档案	GET	/admin/reports	查看报告	READ	-	REPORT_ADMIN_READ
+后台 · 报告与档案	GET	/admin/reports/{id}	查看报告	READ	-	REPORT_BODY_READ
+后台 · 活动与屏幕	GET	/admin/activity-records	查看活动记录	READ	-	CHILD_READ
+后台 · 活动与屏幕	GET	/admin/activity-references	查看活动参考	READ	-	CHILD_READ
+后台 · 活动与屏幕	GET	/admin/activity-types	查看活动类型	READ	-	CHILD_READ|ACTIVITY_TYPE_MANAGE
+后台 · 活动与屏幕	POST	/admin/activity-types	新增活动类型	WRITE	-	ACTIVITY_TYPE_MANAGE
+后台 · 活动与屏幕	PUT	/admin/activity-types/{id}	设置活动类型	WRITE	-	ACTIVITY_TYPE_MANAGE
+后台 · 活动与屏幕	GET	/admin/screen-records	查看屏幕记录	READ	-	CHILD_READ
+后台 · 牙科	GET	/admin/dental-visits	查看牙科就诊	READ	-	CHILD_READ
+后台 · 牙科	GET	/admin/tooth-definitions	查看牙位定义	READ	-	CHILD_READ
+后台 · 牙科	GET	/admin/tooth-events	查看牙齿事件	READ	-	CHILD_READ
+后台 · 疫苗	GET	/admin/vaccination-standards	查看接种标准	READ	-	VACCINATION_STANDARD_MANAGE
+后台 · 疫苗	POST	/admin/vaccination-standards/import	接种标准 · 导入	WRITE	-	VACCINATION_STANDARD_MANAGE
+后台 · 疫苗	GET	/admin/vaccination-standards/{id}/entries	查看接种标准 · 条目	READ	-	VACCINATION_STANDARD_MANAGE
+后台 · 疫苗	GET	/admin/vaccinations	查看接种记录	READ	-	CHILD_READ
+后台 · 疫苗	GET	/admin/vaccine-definitions	查看疫苗定义	READ	-	VACCINATION_STANDARD_MANAGE
+后台 · 疫苗	POST	/admin/vaccine-definitions	新增疫苗定义	WRITE	-	VACCINATION_STANDARD_MANAGE
+后台 · 睡眠	GET	/admin/sleep-records	查看睡眠记录	READ	-	CHILD_READ
+后台 · 系统管理	GET	/admin/audit-logs	查看审计日志	READ	-	AUDIT_READ
+后台 · 系统管理	GET	/admin/child-members	查看成员关系	READ	-	MEMBER_READ
+后台 · 系统管理	GET	/admin/children	查看儿童档案	READ	-	CHILD_READ
+后台 · 系统管理	GET	/admin/daily-records	查看每日记录	READ	-	CHILD_READ
+后台 · 系统管理	GET	/admin/dashboard	查看概览	READ	-	ADMIN_DASHBOARD
+后台 · 系统管理	GET	/admin/login-logs	查看登录日志	READ	-	AUDIT_READ
+后台 · 系统管理	GET	/admin/permissions	查看权限	READ	-	RBAC_READ
+后台 · 系统管理	GET	/admin/roles	查看角色	READ	-	RBAC_READ
+后台 · 系统管理	GET	/admin/roles/{id}/permissions	查看角色 · 权限	READ	-	RBAC_READ
+后台 · 系统管理	GET	/admin/system-info	查看系统信息	READ	-	SYSTEM_INFO_READ
+后台 · 系统管理	GET	/admin/users	查看用户	READ	-	USER_READ
+后台 · 营养与食品	GET	/admin/nutrition/dri/standards	查看膳食参考 · 标准	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/dri/standards/{id}	查看膳食参考 · 标准	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/foods	查看营养 · 食物	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	POST	/admin/nutrition/foods	新增营养 · 食物	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/foods/{id}	查看营养 · 食物	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	PUT	/admin/nutrition/foods/{id}	设置营养 · 食物	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/nutrients	查看营养 · 营养素	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/supplements	查看营养 · 补充剂	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	POST	/admin/nutrition/supplements	新增营养 · 补充剂	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	GET	/admin/nutrition/supplements/{id}	查看营养 · 补充剂	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 营养与食品	PUT	/admin/nutrition/supplements/{id}	设置营养 · 补充剂	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 视力	GET	/admin/vision-exams	查看视力检查	READ	-	CHILD_READ
+后台 · 视力	GET	/admin/vision-exams/{id}	查看视力检查	READ	-	CHILD_READ
+后台 · 过敏与膳食计划	GET	/admin/planning/allergens	查看过敏原	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	POST	/admin/planning/allergens	新增过敏原	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	PUT	/admin/planning/allergens/{id}	设置过敏原	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	GET	/admin/planning/foods/{foodId}/allergens	查看食物 · 过敏原	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	PUT	/admin/planning/foods/{foodId}/allergens	设置食物 · 过敏原	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	GET	/admin/planning/recipes	查看菜谱	READ	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	POST	/admin/planning/recipes	新增菜谱	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 过敏与膳食计划	PUT	/admin/planning/recipes/{id}	设置菜谱	WRITE	-	SUPER_ADMIN|SYSTEM_ADMIN
+后台 · 通知	GET	/admin/notification-templates	查看通知模板	READ	-	NOTIFICATION_TEMPLATE_MANAGE
+后台 · 通知	POST	/admin/notification-templates	新增通知模板	WRITE	-	NOTIFICATION_TEMPLATE_MANAGE
+后台 · 通知	POST	/admin/notification-templates/{id}/disable	通知模板 · 停用	WRITE	-	NOTIFICATION_TEMPLATE_MANAGE
+后台 · 通知	GET	/admin/notifications	查看通知	READ	-	NOTIFICATION_READ
+后台 · 通知	GET	/admin/notifications/dashboard	查看通知 · 概览	READ	-	NOTIFICATION_READ
+后台 · 通知	GET	/admin/notifications/{id}	查看通知	READ	-	NOTIFICATION_READ
+告警	GET	/alert-rules	查询告警规则	READ	-	-
+告警	POST	/alert-rules	创建告警规则	WRITE	-	-
+告警	DELETE	/alert-rules/{id}	删除告警规则	WRITE	-	-
+告警	PUT	/alert-rules/{id}	修改告警规则	WRITE	-	-
+告警	GET	/alerts	当前账号可访问的告警	READ	-	-
+告警	POST	/alerts/{id}/acknowledge	确认告警	WRITE	-	-
+告警	GET	/children/{childId}/alerts	儿童告警	READ	childId	-
+家庭成员	GET	/children/{childId}/members	儿童成员列表	READ	childId	-
+家庭成员	GET	/me/children	当前账号可访问儿童	READ	-	-
+就医记录	GET	/children/{childId}/medical-visits	查看就医记录	READ	childId	-
+就医记录	POST	/children/{childId}/medical-visits	新增就医记录	WRITE	childId	-
+就医记录	DELETE	/medical-visits/{id}	删除就医记录	WRITE	-	-
+就医记录	GET	/medical-visits/{id}	查看就医记录	READ	-	-
+就医记录	PUT	/medical-visits/{id}	设置就医记录	WRITE	-	-
+成长测量	GET	/children/{childId}/growth-records	查看成长测量	READ	childId	-
+成长测量	POST	/children/{childId}/growth-records	新增成长测量	WRITE	childId	-
+成长测量	GET	/children/{childId}/growth/summary	查看生长 · 概览	READ	childId	-
+成长测量	GET	/children/{childId}/growth/trend	查看生长 · 趋势	READ	childId	-
+成长测量	DELETE	/growth-records/{id}	删除成长测量	WRITE	-	-
+成长测量	GET	/growth-records/{id}	查看成长测量	READ	-	-
+成长测量	PUT	/growth-records/{id}	设置成长测量	WRITE	-	-
+成长测量	GET	/growth-records/{id}/analysis	查看成长测量 · 分析	WRITE	-	-
+成长测量	GET	/growth-standards	查看生长标准	READ	-	-
+成长测量	GET	/growth-standards/{code}/curve	查看生长标准 · 曲线	READ	-	-
+报告与档案	GET	/children/{childId}/longitudinal-record	查看长期档案	READ	childId	-
+报告与档案	GET	/children/{childId}/report-settings	查看报告设置	READ	childId	-
+报告与档案	PUT	/children/{childId}/report-settings	设置报告设置	WRITE	childId	-
+报告与档案	GET	/children/{childId}/report-sources	查看报告来源	READ	childId	-
+报告与档案	GET	/children/{childId}/reports	查看报告	READ	childId	-
+报告与档案	POST	/children/{childId}/reports	新增报告	WRITE	childId	-
+报告与档案	DELETE	/reports/{id}	删除报告	WRITE	-	-
+报告与档案	GET	/reports/{id}	查看报告	READ	-	-
+报告与档案	POST	/reports/{id}/regenerate	报告 · 重新生成	WRITE	-	-
+报告与档案	GET	/reports/{id}/status	查看报告 · 状态	READ	-	-
+报告与档案	GET	/reports/{id}/{format:pdf|json|html}	查看报告导出	READ	-	-
+接送	GET	/children/{childId}/pickup-plans	儿童接送计划	READ	childId	-
+接送	GET	/children/{childId}/pickup-plans/upcoming	查看接送计划 · 即将接送	READ	childId	-
+接送	GET	/children/{childId}/pickups/today	生成并查询今日接送	WRITE	childId	-
+接送	POST	/pickup-plans	创建接送计划	WRITE	-	-
+接送	DELETE	/pickup-plans/{id}	删除接送计划	WRITE	-	-
+接送	PUT	/pickup-plans/{id}	修改接送计划	WRITE	-	-
+接送	POST	/pickup-records/{id}/confirm	确认已接到	WRITE	-	-
+接送	POST	/pickup-records/{id}/status	更新接送进度	WRITE	-	-
+机器人设置	GET	/children/{childId}/alert-route	查看群告警设置	READ	childId	-
+机器人设置	GET	/children/{child}/command-bot	查看命令机器人	READ	child	-
+每日生活	GET	/children/{childId}/daily-records	查看每日记录	READ	childId	-
+每日生活	GET	/children/{childId}/daily-records/today	查看每日记录 · 今日	READ	childId	-
+每日生活	GET	/children/{childId}/daily-records/{date}	查看每日记录	READ	childId	-
+每日生活	PATCH	/children/{childId}/daily-records/{date}	更新每日记录	WRITE	childId	-
+每日生活	PUT	/children/{childId}/daily-records/{date}	设置每日记录	WRITE	childId	-
+每日生活	GET	/children/{childId}/daily-settings	查看每日设置	READ	childId	-
+每日生活	PUT	/children/{childId}/daily-settings	设置每日设置	WRITE	childId	-
+每日生活	GET	/children/{childId}/daily-summary/today	查看每日摘要 · 今日	READ	childId	-
+每日生活	GET	/children/{childId}/daily-summary/week	查看每日摘要 · 本周	READ	childId	-
+每日生活	GET	/children/{childId}/daily-summary/{date}	查看每日摘要	READ	childId	-
+每日生活	GET	/children/{childId}/daily-task-templates	查看任务模板	READ	childId	-
+每日生活	POST	/children/{childId}/daily-task-templates	新增任务模板	WRITE	childId	-
+每日生活	DELETE	/children/{childId}/daily-task-templates/{id}	删除任务模板	WRITE	childId	-
+每日生活	PUT	/children/{childId}/daily-task-templates/{id}	设置任务模板	WRITE	childId	-
+每日生活	GET	/children/{childId}/daily-tasks	查看每日任务	READ	childId	-
+每日生活	GET	/children/{childId}/daily-tasks/today	查看每日任务 · 今日	WRITE	childId	-
+每日生活	PUT	/children/{childId}/daily-tasks/{id}/status	设置每日任务 · 状态	WRITE	childId	-
+每日生活	GET	/children/{childId}/timeline	查看时间轴	READ	childId	-
+活动与屏幕	DELETE	/activities/{id}	删除活动记录	WRITE	-	-
+活动与屏幕	GET	/activities/{id}	查看活动记录	READ	-	-
+活动与屏幕	PUT	/activities/{id}	设置活动记录	WRITE	-	-
+活动与屏幕	DELETE	/activity-targets/{id}	删除活动目标	WRITE	-	-
+活动与屏幕	PUT	/activity-targets/{id}	设置活动目标	WRITE	-	-
+活动与屏幕	GET	/children/{childId}/activities	查看活动记录	READ	childId	-
+活动与屏幕	POST	/children/{childId}/activities	新增活动记录	WRITE	childId	-
+活动与屏幕	POST	/children/{childId}/activities/quick	新增活动记录 · 快速记录	WRITE	childId	-
+活动与屏幕	GET	/children/{childId}/activity-targets	查看活动目标	READ	childId	-
+活动与屏幕	POST	/children/{childId}/activity-targets	新增活动目标	WRITE	childId	-
+活动与屏幕	GET	/children/{childId}/activity-types	查看活动类型	READ	childId	-
+活动与屏幕	GET	/children/{childId}/activity/reference	查看活动 · 参考值	READ	childId	-
+活动与屏幕	GET	/children/{childId}/activity/settings	查看活动 · 设置	READ	childId	-
+活动与屏幕	PUT	/children/{childId}/activity/settings	设置活动 · 设置	WRITE	childId	-
+活动与屏幕	GET	/children/{childId}/activity/today	查看活动 · 今日	READ	childId	-
+活动与屏幕	GET	/children/{childId}/activity/trend	查看活动 · 趋势	READ	childId	-
+活动与屏幕	GET	/children/{childId}/activity/{date}	查看活动	READ	childId	-
+活动与屏幕	POST	/children/{childId}/schedules/{scheduleId}/record-as-activity	课表 · 记录课程活动	WRITE	childId	-
+活动与屏幕	GET	/children/{childId}/screen-sessions	查看屏幕使用	READ	childId	-
+活动与屏幕	POST	/children/{childId}/screen-sessions	新增屏幕使用	WRITE	childId	-
+活动与屏幕	POST	/children/{childId}/screen-sessions/quick	新增屏幕使用 · 快速记录	WRITE	childId	-
+活动与屏幕	DELETE	/screen-sessions/{id}	删除屏幕使用	WRITE	-	-
+活动与屏幕	GET	/screen-sessions/{id}	查看屏幕使用	READ	-	-
+活动与屏幕	PUT	/screen-sessions/{id}	设置屏幕使用	WRITE	-	-
+牙科	GET	/children/{childId}/dental-chart	查看牙位图	READ	childId	-
+牙科	GET	/children/{childId}/dental-visits	查看牙科就诊	READ	childId	-
+牙科	POST	/children/{childId}/dental-visits	新增牙科就诊	WRITE	childId	-
+牙科	GET	/children/{childId}/tooth-events	查看牙齿事件	READ	childId	-
+牙科	POST	/children/{childId}/tooth-events	新增牙齿事件	WRITE	childId	-
+牙科	DELETE	/dental-visits/{id}	删除牙科就诊	WRITE	-	-
+牙科	GET	/dental-visits/{id}	查看牙科就诊	READ	-	-
+牙科	PUT	/dental-visits/{id}	设置牙科就诊	WRITE	-	-
+牙科	DELETE	/tooth-events/{id}	删除牙齿事件	WRITE	-	-
+牙科	GET	/tooth-events/{id}	查看牙齿事件	READ	-	-
+牙科	PUT	/tooth-events/{id}	设置牙齿事件	WRITE	-	-
+疫苗	GET	/children/{childId}/vaccination-schedule	查看接种计划	READ	childId	-
+疫苗	GET	/children/{childId}/vaccination-setting	查看疫苗设置	READ	childId	-
+疫苗	PUT	/children/{childId}/vaccination-setting	设置疫苗设置	WRITE	childId	-
+疫苗	GET	/children/{childId}/vaccination-standards	查看接种标准	READ	childId	-
+疫苗	GET	/children/{childId}/vaccination-standards/{standardId}/entries	查看接种标准 · 条目	READ	childId	-
+疫苗	GET	/children/{childId}/vaccinations	查看接种记录	READ	childId	-
+疫苗	POST	/children/{childId}/vaccinations	新增接种记录	WRITE	childId	-
+疫苗	GET	/children/{childId}/vaccine-definitions	查看疫苗定义	READ	childId	-
+疫苗	DELETE	/vaccinations/{id}	删除接种记录	WRITE	-	-
+疫苗	GET	/vaccinations/{id}	查看接种记录	READ	-	-
+疫苗	PUT	/vaccinations/{id}	设置接种记录	WRITE	-	-
+症状与体温	GET	/children/{childId}/symptom-definitions	查看症状定义	READ	childId	-
+症状与体温	GET	/children/{childId}/symptoms	查看症状	READ	childId	-
+症状与体温	POST	/children/{childId}/symptoms	新增症状	WRITE	childId	-
+症状与体温	GET	/children/{childId}/temperatures	查看体温	READ	childId	-
+症状与体温	POST	/children/{childId}/temperatures	新增体温	WRITE	childId	-
+症状与体温	DELETE	/symptoms/{id}	删除症状	WRITE	-	-
+症状与体温	GET	/symptoms/{id}	查看症状	READ	-	-
+症状与体温	PUT	/symptoms/{id}	设置症状	WRITE	-	-
+症状与体温	GET	/symptoms/{id}/observations	查看症状 · 观察	READ	-	-
+症状与体温	POST	/symptoms/{id}/observations	新增症状 · 观察	WRITE	-	-
+症状与体温	POST	/symptoms/{id}/resolve	症状 · 标记已缓解	WRITE	-	-
+症状与体温	DELETE	/temperatures/{id}	删除体温	WRITE	-	-
+症状与体温	GET	/temperatures/{id}	查看体温	READ	-	-
+症状与体温	PUT	/temperatures/{id}	设置体温	WRITE	-	-
+睡眠	GET	/children/{childId}/sleep-sessions	查看睡眠记录	READ	childId	-
+睡眠	POST	/children/{childId}/sleep-sessions	新增睡眠记录	WRITE	childId	-
+睡眠	POST	/children/{childId}/sleep-sessions/quick	新增睡眠记录 · 快速记录	WRITE	childId	-
+睡眠	GET	/children/{childId}/sleep-targets	查看睡眠目标	READ	childId	-
+睡眠	POST	/children/{childId}/sleep-targets	新增睡眠目标	WRITE	childId	-
+睡眠	GET	/children/{childId}/sleep/reference	查看睡眠 · 参考值	READ	childId	-
+睡眠	GET	/children/{childId}/sleep/today	查看睡眠 · 今日	READ	childId	-
+睡眠	GET	/children/{childId}/sleep/trend	查看睡眠 · 趋势	READ	childId	-
+睡眠	GET	/children/{childId}/sleep/{date}	查看睡眠	READ	childId	-
+睡眠	DELETE	/sleep-awakenings/{id}	删除夜醒记录	WRITE	-	-
+睡眠	PUT	/sleep-awakenings/{id}	设置夜醒记录	WRITE	-	-
+睡眠	DELETE	/sleep-sessions/{id}	删除睡眠记录	WRITE	-	-
+睡眠	GET	/sleep-sessions/{id}	查看睡眠记录	READ	-	-
+睡眠	PUT	/sleep-sessions/{id}	设置睡眠记录	WRITE	-	-
+睡眠	POST	/sleep-sessions/{id}/recalculate	新增睡眠记录 · 重新计算	WRITE	-	-
+睡眠	POST	/sleep-sessions/{sessionId}/awakenings	新增睡眠记录 · 夜醒记录	WRITE	-	-
+睡眠	GET	/sleep-standards	查看睡眠标准	READ	-	-
+睡眠	DELETE	/sleep-targets/{id}	删除睡眠目标	WRITE	-	-
+睡眠	PUT	/sleep-targets/{id}	设置睡眠目标	WRITE	-	-
+营养与食品	PUT	/children/{childId}/daily-task-templates/{templateId}/supplement-product/{productId}	设置任务模板 · 补充剂产品	WRITE	childId	-
+营养与食品	POST	/children/{childId}/foods	新增食物	WRITE	childId	-
+营养与食品	GET	/children/{childId}/foods/recent	查看食物 · 近期食物	READ	childId	-
+营养与食品	GET	/children/{childId}/foods/search	查看食物 · 搜索	READ	childId	-
+营养与食品	GET	/children/{childId}/meals	查看餐食	READ	childId	-
+营养与食品	POST	/children/{childId}/meals	新增餐食	WRITE	childId	-
+营养与食品	GET	/children/{childId}/nutrition-targets	查看营养目标	READ	childId	-
+营养与食品	POST	/children/{childId}/nutrition-targets	新增营养目标	WRITE	childId	-
+营养与食品	DELETE	/children/{childId}/nutrition-targets/{id}	删除营养目标	WRITE	childId	-
+营养与食品	PUT	/children/{childId}/nutrition-targets/{id}	设置营养目标	WRITE	childId	-
+营养与食品	POST	/children/{childId}/nutrition/quick-milk	新增营养 · 快速记奶	WRITE	childId	-
+营养与食品	GET	/children/{childId}/nutrition/today	查看营养 · 今日	READ	childId	-
+营养与食品	GET	/children/{childId}/nutrition/week	查看营养 · 本周	READ	childId	-
+营养与食品	GET	/children/{childId}/nutrition/{date}	查看营养	READ	childId	-
+营养与食品	PUT	/children/{childId}/nutrition/{date}/completeness	设置营养 · 记录完整度	WRITE	childId	-
+营养与食品	GET	/children/{childId}/supplement-intakes	查看补充剂摄入	READ	childId	-
+营养与食品	POST	/children/{childId}/supplement-intakes	新增补充剂摄入	WRITE	childId	-
+营养与食品	GET	/foods/search	查看食物 · 搜索	READ	-	-
+营养与食品	GET	/foods/{id}	查看食物	READ	-	-
+营养与食品	DELETE	/meal-items/{id}	删除餐食条目	WRITE	-	-
+营养与食品	PUT	/meal-items/{id}	设置餐食条目	WRITE	-	-
+营养与食品	DELETE	/meals/{id}	删除餐食	WRITE	-	-
+营养与食品	GET	/meals/{id}	查看餐食	READ	-	-
+营养与食品	PUT	/meals/{id}	设置餐食	WRITE	-	-
+营养与食品	POST	/meals/{id}/items	新增餐食 · 条目	WRITE	-	-
+营养与食品	GET	/meals/{id}/nutrition	查看餐食 · 营养	READ	-	-
+营养与食品	DELETE	/supplement-intakes/{id}	删除补充剂摄入	WRITE	-	-
+营养与食品	GET	/supplements/search	查看补充剂 · 搜索	READ	-	-
+视力	DELETE	/axial-lengths/{id}	删除眼轴长度	WRITE	-	-
+视力	GET	/axial-lengths/{id}	查看眼轴长度	READ	-	-
+视力	PUT	/axial-lengths/{id}	设置眼轴长度	WRITE	-	-
+视力	GET	/children/{childId}/axial-lengths	查看眼轴长度	READ	childId	-
+视力	POST	/children/{childId}/axial-lengths	新增眼轴长度	WRITE	childId	-
+视力	GET	/children/{childId}/glasses-prescriptions	查看眼镜处方	READ	childId	-
+视力	POST	/children/{childId}/glasses-prescriptions	新增眼镜处方	WRITE	childId	-
+视力	GET	/children/{childId}/vision-exams	查看视力检查	READ	childId	-
+视力	POST	/children/{childId}/vision-exams	新增视力检查	WRITE	childId	-
+视力	GET	/children/{childId}/vision/trend	查看视力 · 趋势	READ	childId	-
+视力	DELETE	/glasses-prescriptions/{id}	删除眼镜处方	WRITE	-	-
+视力	GET	/glasses-prescriptions/{id}	查看眼镜处方	READ	-	-
+视力	PUT	/glasses-prescriptions/{id}	设置眼镜处方	WRITE	-	-
+视力	DELETE	/vision-exams/{id}	删除视力检查	WRITE	-	-
+视力	GET	/vision-exams/{id}	查看视力检查	READ	-	-
+视力	PUT	/vision-exams/{id}	设置视力检查	WRITE	-	-
+课程与课表	GET	/children/{childId}/course-schedules	查询课程安排	READ	childId	-
+课程与课表	GET	/children/{childId}/course-schedules/today	今日课表	READ	childId	-
+课程与课表	GET	/children/{childId}/course-schedules/week	指定周课表	READ	childId	-
+课程与课表	GET	/children/{childId}/courses	儿童课程列表	READ	childId	-
+课程与课表	POST	/children/{childId}/courses	创建课程	WRITE	childId	-
+课程与课表	DELETE	/course-schedules/{id}	删除课程安排	WRITE	-	-
+课程与课表	PUT	/course-schedules/{id}	修改课程安排	WRITE	-	-
+课程与课表	POST	/courses/{courseId}/schedules	创建课程安排	WRITE	-	-
+课程与课表	DELETE	/courses/{id}	删除课程	WRITE	-	-
+课程与课表	PUT	/courses/{id}	修改课程	WRITE	-	-
+账号资料	GET	/auth/me	当前账号	READ	-	-
+过敏与膳食计划	GET	/allergens	查看过敏原	READ	-	-
+过敏与膳食计划	GET	/children/{childId}/allergies	查看过敏信息	READ	childId	-
+过敏与膳食计划	POST	/children/{childId}/allergies	新增过敏信息	WRITE	childId	-
+过敏与膳食计划	DELETE	/children/{childId}/allergies/{id}	删除过敏信息	WRITE	childId	-
+过敏与膳食计划	PUT	/children/{childId}/allergies/{id}	设置过敏信息	WRITE	childId	-
+过敏与膳食计划	GET	/children/{childId}/allergy-reactions	查看过敏反应	READ	childId	-
+过敏与膳食计划	POST	/children/{childId}/allergy-reactions	新增过敏反应	WRITE	childId	-
+过敏与膳食计划	GET	/children/{childId}/food-preferences	查看饮食偏好	READ	childId	-
+过敏与膳食计划	POST	/children/{childId}/food-preferences	新增饮食偏好	WRITE	childId	-
+过敏与膳食计划	GET	/children/{childId}/foods/{foodId}/allergen-safety	查看食物 · 过敏原检查	READ	childId	-
+过敏与膳食计划	GET	/children/{childId}/meal-plans	查看膳食计划	READ	childId	-
+过敏与膳食计划	POST	/children/{childId}/meal-plans	新增膳食计划	WRITE	childId	-
+过敏与膳食计划	POST	/children/{childId}/meal-plans/generate	膳食计划 · 生成	WRITE	childId	-
+过敏与膳食计划	GET	/children/{childId}/recipes	查看菜谱	READ	-	-
+过敏与膳食计划	GET	/children/{childId}/recipes/{recipeId}/allergen-safety	查看菜谱 · 过敏原检查	READ	childId	-
+过敏与膳食计划	DELETE	/meal-plan-items/{id}	删除计划条目	WRITE	-	-
+过敏与膳食计划	PUT	/meal-plan-items/{id}	设置计划条目	WRITE	-	-
+过敏与膳食计划	GET	/meal-plan-items/{id}/alternatives	查看计划条目 · 替代方案	READ	-	-
+过敏与膳食计划	POST	/meal-plan-items/{id}/lock	计划条目 · 锁定	WRITE	-	-
+过敏与膳食计划	POST	/meal-plan-items/{id}/unlock	计划条目 · 解锁	WRITE	-	-
+过敏与膳食计划	POST	/meal-plan-meals/{id}/items	新增计划餐次 · 条目	WRITE	-	-
+过敏与膳食计划	POST	/meal-plan-meals/{id}/record-as-eaten	计划餐次 · 记录已食用	WRITE	-	-
+过敏与膳食计划	DELETE	/meal-plans/{id}	删除膳食计划	WRITE	-	-
+过敏与膳食计划	GET	/meal-plans/{id}	查看膳食计划	READ	-	-
+过敏与膳食计划	POST	/meal-plans/{id}/confirm	膳食计划 · 确认	WRITE	-	-
+过敏与膳食计划	POST	/meal-plans/{id}/regenerate	膳食计划 · 重新生成	WRITE	-	-
+过敏与膳食计划	GET	/recipes	查看菜谱	READ	-	-
+过敏与膳食计划	POST	/recipes	新增菜谱	WRITE	-	-
+过敏与膳食计划	GET	/recipes/{id}	查看菜谱	READ	-	-
+过敏与膳食计划	PUT	/recipes/{id}	设置菜谱	WRITE	-	-
+通知	PUT	/children/{childId}/notification/preferences/{category}	设置偏好	WRITE	childId	-
+通知	GET	/notification/preferences	查看偏好	READ	-	-
+通知	PUT	/notification/preferences/{category}	设置偏好	WRITE	-	-
+通知	GET	/notification/push/public-key	查看设备推送 · 推送公钥	READ	-	-
+通知	GET	/notification/push/subscriptions	查看设备推送 · 推送设备	READ	-	-
+通知	POST	/notification/push/test	设备推送 · 测试推送	WRITE	-	-
+通知	PUT	/notification/settings	设置设置	WRITE	-	-
+通知	GET	/notifications	查看通知	READ	-	-
+通知	POST	/notifications/read-all	通知 · 全部已读	WRITE	-	-
+通知	POST	/notifications/read-batch	通知 · 批量已读	WRITE	-	-
+通知	GET	/notifications/unread-count	查看通知 · 未读数	READ	-	-
+通知	GET	/notifications/{id}	查看通知	READ	-	-
+通知	POST	/notifications/{id}/acknowledge	通知 · 确认	WRITE	-	-
+通知	POST	/notifications/{id}/read	通知 · 标为已读	WRITE	-	-
+预防保健	GET	/children/{childId}/preventive-care/summary	查看预防保健 · 概览	READ	childId	-

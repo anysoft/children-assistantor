@@ -18,6 +18,12 @@ public class ApiKey {
     private String tokenHash;
     private String scopes;
     private String childIds;
+    public boolean accountWide() { return "*".equals(childIds); }
+    public java.util.Set<Long> assignedChildren() {
+        if (accountWide()) return java.util.Set.of();
+        return java.util.Arrays.stream(childIds.split(",")).map(Long::valueOf)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
     // All timestamps in this table are UTC.
     private LocalDateTime expiresAt;
     private LocalDateTime revokedAt;

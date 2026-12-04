@@ -45,7 +45,7 @@ class ApiKeyServiceTest {
         source.setUrl(source.getUrl() + ";DB_CLOSE_DELAY=-1");
         db = new JdbcTemplate(source);
         db.execute("CREATE TABLE auth_api_key (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, name VARCHAR(64) NOT NULL, "
-                + "prefix VARCHAR(32) NOT NULL, token_hash CHAR(64) UNIQUE NOT NULL, scopes VARCHAR(512) NOT NULL, "
+                + "prefix VARCHAR(32) NOT NULL, token_hash CHAR(64) UNIQUE NOT NULL, scopes TEXT NOT NULL, "
                 + "child_ids CLOB NOT NULL, expires_at TIMESTAMP(3) NOT NULL, revoked_at TIMESTAMP(3), "
                 + "created_at TIMESTAMP(3) NOT NULL, last_used_at TIMESTAMP(3), last_used_ip VARCHAR(64))");
         var config = new MybatisConfiguration();
@@ -175,6 +175,39 @@ class ApiKeyServiceTest {
         assertThatThrownBy(() -> service.create(request(Set.of("CHILD_READ"), Set.of(101L))))
                 .isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.revoke(1L)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test void allOperationsFitAndEditingTheSameKeyNarrowsTheNextRequest() {
+        var codes = new TreeSet<String>();
+        var authorities = new HashSet<String>();
+        for (var op : com.familygrowth.system.apikey.catalog.AgentOperations.all()) {
+            codes.add(op.code());
+            authorities.addAll(op.authorities());
+        }
+        when(users.authorities(7L)).thenReturn(authorities);
+        var full = service.create(new CreateApiKeyRequest("assistant", codes, Set.of(), 90, true));
+        assertThat(service.authenticate(full.secret(), "localhost").context().scopes()).isEqualTo(codes);
+        assertThat(full.apiKey().accountWide()).isTrue();
+        var narrower = new com.familygrowth.system.apikey.dto.ApiKeyPermissions(Set.of("CHILD_READ"), Set.of(101L), false);
+        login(8L);
+        assertThatThrownBy(() -> service.updatePermissions(full.apiKey().id(), narrower)).isInstanceOf(ResourceNotFoundException.class);
+        login(7L);
+        service.updatePermissions(full.apiKey().id(), narrower);
+        var effective = service.authenticate(full.secret(), "localhost").context();
+        assertThat(effective.accountWide()).isFalse();
+        assertThat(effective.childIds()).containsExactly(101L);
+        assertThat(effective.scopes()).containsExactly("CHILD_READ");
+    }
+
+    @Test void scopeValidationRejectsReservedOperationsAndImplicitAccountAccess() {
+        assertThatThrownBy(() -> service.create(new CreateApiKeyRequest("agent", Set.of("PUT:/auth/me/password"),
+                Set.of(), 90, true))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.create(new CreateApiKeyRequest("agent", Set.of("GET:/notifications"),
+                Set.of(101L), 90, false))).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.create(new CreateApiKeyRequest("agent", Set.of("GET:/admin/users"),
+                Set.of(), 90, true))).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.create(new CreateApiKeyRequest("agent", Set.of("CHILD_READ"),
+                Set.of(), 90, false))).isInstanceOf(BusinessException.class);
     }
 
     private CreateApiKeyRequest request(Set<String> scopes, Set<Long> childIds) {

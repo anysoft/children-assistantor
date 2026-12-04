@@ -14,6 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
+import java.math.BigDecimal;
+import com.familygrowth.member.service.ChildPermissionService;
+import com.familygrowth.member.enums.ChildAction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -28,28 +31,47 @@ public class FoodCatalogService {
     private final SupplementNutrientValueMapper supplementValues;
     private final NutritionMaintenanceMapper maintenance;
     private final AuditService audit;
+    private final ChildPermissionService permissions;
 
-    public record FoodDetail(FoodItem food, List<FoodNutrientValue> nutrients, List<FoodServing> servings, List<FoodPreparationRule> preparations) { }
+    public record FoodDetail(FoodItem food, List<FoodNutrientValue> nutrients, List<FoodServing> servings, List<FoodPreparationRule> preparations) {
+        public FoodServing servingFor(InputUnit unit, Long id) {
+            if (unit == InputUnit.PIECE) {
+                return servings.stream().filter(s -> "PIECE".equalsIgnoreCase(s.getServingUnit()) || "个".equals(s.getServingUnit()))
+                        .filter(s -> id == null || id.equals(s.getId()))
+                        .min(java.util.Comparator.comparing(FoodServing::getId)).orElse(null);
+            }
+            if (id == null) return null;
+            return servings.stream().filter(s -> id.equals(s.getId())).findFirst()
+                    .orElseThrow(() -> new BusinessException("份量不属于该食品"));
+        }
+    }
     public record SupplementDetail(SupplementProduct product, List<SupplementNutrientValue> nutrients) { }
     public List<NutrientDefinition> definitions() { return definitions.selectList(new LambdaQueryWrapper<NutrientDefinition>().eq(NutrientDefinition::getStatus,"ACTIVE").orderByAsc(NutrientDefinition::getSortOrder)); }
     public Map<Long,NutrientDefinition> definitionMap() { return definitions().stream().collect(Collectors.toMap(NutrientDefinition::getId, Function.identity())); }
     public PageResponse<FoodItem> search(String q, FoodCategory category, FoodType type, long page, long size, boolean admin) {
+        return search(null,q,category,type,page,size,admin);
+    }
+    public PageResponse<FoodItem> search(Long childId, String q, FoodCategory category, FoodType type, long page, long size, boolean admin) {
+        if (childId != null) permissions.require(childId, ChildAction.VIEW_NUTRITION);
         paging(page,size);
         return PageResponse.of(foods.selectPage(Page.of(page,size), new LambdaQueryWrapper<FoodItem>()
+                .and(w -> w.isNull(FoodItem::getOwnerChildId).or(childId != null, x -> x.eq(FoodItem::getOwnerChildId, childId)))
                 .eq(!admin,FoodItem::getStatus,"ACTIVE").eq(category!=null,FoodItem::getFoodCategory,category).eq(type!=null,FoodItem::getFoodType,type)
                 .and(q!=null&&!q.isBlank(), w->w.like(FoodItem::getNameCn,q).or().like(FoodItem::getNameEn,q).or().like(FoodItem::getBrandName,q).or().eq(FoodItem::getBarcode,q))
                 .orderByAsc(FoodItem::getNameCn).orderByAsc(FoodItem::getId)));
     }
-    @Transactional(readOnly=true) public FoodDetail food(long id) { return detail(required(foods.selectById(id),id)); }
+    @Transactional(readOnly=true) public FoodDetail food(long id) { var food = required(foods.selectById(id),id); checkAccess(food); return detail(food); }
     public FoodDetail lockFood(long id) {
         var food=required(foods.selectOne(new LambdaQueryWrapper<FoodItem>().eq(FoodItem::getId,id).last("FOR UPDATE")),id);
         if(!"ACTIVE".equals(food.getStatus()))throw new BusinessException("食品已停用");
+        checkAccess(food);
         return detail(food);
     }
     public Map<Long,FoodDetail> lockFoods(Collection<Long> ids) {
         if(ids.isEmpty())return Map.of();
         var locked=foods.selectList(new LambdaQueryWrapper<FoodItem>().in(FoodItem::getId,ids).last("FOR UPDATE"));
         if(locked.size()!=new HashSet<>(ids).size()||locked.stream().anyMatch(f->!"ACTIVE".equals(f.getStatus())))throw new BusinessException("食品不存在或已停用");
+        locked.forEach(this::checkAccess);
         var nutrientRows=nutrients.selectList(new LambdaQueryWrapper<FoodNutrientValue>().in(FoodNutrientValue::getFoodId,ids));
         var servingRows=servings.selectList(new LambdaQueryWrapper<FoodServing>().in(FoodServing::getFoodId,ids));
         var preparationRows=preparations.selectList(new LambdaQueryWrapper<FoodPreparationRule>().in(FoodPreparationRule::getFoodId,ids));
@@ -57,6 +79,38 @@ public class FoodCatalogService {
                 nutrientRows.stream().filter(n->n.getFoodId().equals(f.getId())).toList(),
                 servingRows.stream().filter(s->s.getFoodId().equals(f.getId())).toList(),
                 preparationRows.stream().filter(p->p.getFoodId().equals(f.getId())).toList())));
+    }
+    private void checkAccess(FoodItem food) {
+        if (food.getOwnerChildId() != null) permissions.require(food.getOwnerChildId(), ChildAction.VIEW_NUTRITION);
+    }
+
+    @Transactional
+    public FoodDetail createFamilyFood(long childId, String name, BigDecimal grams) {
+        permissions.require(childId, ChildAction.MANAGE_NUTRITION);
+        FoodItem food = new FoodItem();
+        food.setOwnerChildId(childId);
+        food.setFoodCode("FAMILY_" + UUID.randomUUID());
+        food.setNameCn(name.strip());
+        food.setFoodType(FoodType.HOMEMADE);
+        food.setFoodCategory(FoodCategory.OTHER);
+        food.setDefaultBasisType(NutritionBasisType.PER_100_G);
+        food.setDefaultBasisAmount(NutritionCalculator.HUNDRED);
+        food.setVersionLabel("1");
+        food.setDataSource("USER_ENTERED");
+        food.setVerified(false);
+        food.setStatus("ACTIVE");
+        foods.insert(food);
+        FoodServing piece = new FoodServing();
+        piece.setFoodId(food.getId());
+        piece.setServingName("1 个");
+        piece.setServingUnit("PIECE");
+        piece.setGramsEquivalent(grams);
+        piece.setDataQuality(DataQuality.USER_ENTERED);
+        piece.setIsDefault(true);
+        piece.setStatus("ACTIVE");
+        servings.insert(piece);
+        audit.record("CREATE_FOOD", "FOOD", food.getId(), childId, null);
+        return new FoodDetail(food, List.of(), List.of(piece), List.of());
     }
     private FoodDetail detail(FoodItem f) { return new FoodDetail(f,nutrients.selectList(new LambdaQueryWrapper<FoodNutrientValue>().eq(FoodNutrientValue::getFoodId,f.getId())),servings.selectList(new LambdaQueryWrapper<FoodServing>().eq(FoodServing::getFoodId,f.getId())),preparations.selectList(new LambdaQueryWrapper<FoodPreparationRule>().eq(FoodPreparationRule::getFoodId,f.getId()))); }
     @Transactional public FoodDetail saveFood(Long id, Food r) {

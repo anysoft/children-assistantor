@@ -2639,3 +2639,10 @@ CREATE TABLE child_command_event (
 INSERT INTO schema_version(version,description) VALUES('V040','Child scoped application command bots');
 ALTER TABLE child_alert_route ADD COLUMN app_chat_id VARCHAR(104) NULL;
 INSERT INTO schema_version(version,description) VALUES('V041','Send child alerts to an authorized application bot chat');
+ALTER TABLE food_item ADD COLUMN owner_child_id BIGINT NULL,
+    ADD INDEX idx_food_owner_name (owner_child_id, name_cn);
+INSERT INTO schema_version(version,description) VALUES('V042','Child-scoped custom foods');
+
+ALTER TABLE auth_api_key MODIFY scopes TEXT NOT NULL COMMENT 'Explicit scope codes and method/path grants',
+ MODIFY child_ids TEXT NOT NULL COMMENT 'Comma-separated child IDs, or * for explicitly granted account scope';
+INSERT INTO schema_version(version,description) VALUES('V043','Categorized Agent business API grants');

@@ -25,6 +25,7 @@ public enum ApiKeyScope {
     }
 
     public ChildAction action() { return action; }
-    public ScopeView view() { return new ScopeView(name(), label, description); }
-    public record ScopeView(String code, String label, String description) {}
+    public ScopeView view(java.util.Set<String> allowedRoles) { return new ScopeView(name(), label, description, "基础关爱接口", name().endsWith("_WRITE") ? "WRITE" : "READ", false, null, null, allowedRoles); }
+    public record ScopeView(String code, String label, String description, String category, String effect, boolean accountOnly,
+                            String method, String path, java.util.Set<String> allowedRoles) {}
 }

@@ -58,6 +58,7 @@ class ApiKeySecurityTest {
     void configureProductionSecurityChain() {
         SecurityContextHolder.clearContext();
         context = new AnnotationConfigWebApplicationContext();
+        context.getEnvironment().setActiveProfiles("agent-security-probe");
         context.setServletContext(new MockServletContext());
         context.register(TestConfiguration.class);
         context.refresh();
@@ -179,6 +180,7 @@ class ApiKeySecurityTest {
                 .andExpect(status().isOk()).andExpect(content().string("key=9;user=7;roles=[];authorities=[]"));
     }
 
+    @org.springframework.context.annotation.Profile("agent-security-probe")
     @Configuration(proxyBeanMethods = false)
     @EnableWebSecurity
     @EnableWebMvc
@@ -198,6 +200,7 @@ class ApiKeySecurityTest {
         @Bean GlobalExceptionHandler globalExceptionHandler() { return new GlobalExceptionHandler(); }
     }
 
+    @org.springframework.context.annotation.Profile("agent-security-probe")
     @RestController
     static class ProbeController {
         @GetMapping("/api/v1/agent/me")

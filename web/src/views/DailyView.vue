@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { labelOrText, enumLabel } from "@/utils/labels"
+
+
 import { t as uiText } from '@/utils/language'
 import {computed,onMounted,ref,watch} from 'vue'
 import {useRoute,onBeforeRouteLeave,onBeforeRouteUpdate} from 'vue-router'
@@ -99,7 +102,7 @@ watch(childId,async()=>{date.value='';pending={};await load()})
     <section class="soft-card daily-card"><h3>{{ uiText('饮食', 'Meals') }}</h3><div class="meal-row">
      <div v-for="item in mealFields" :key="item.field"><span>{{item.name}}</span><el-select :disabled="!canWrite||busy" :model-value="record[item.field]" @change="v=>change(item.field,v)"><el-option v-for="(name,value) in meals" :key="value" :value="value" :label="name"/></el-select></div>
     </div><div class="quick-grid">
-     <div v-for="item in numeric.slice(0,3)" :key="item.field"><b>{{item.name}}</b><span>{{record[item.field]??'未记录'}} {{item.unit}}</span><el-input-number :disabled="!canWrite||busy" :model-value="record[item.field]" :min="0" :max="item.max" @change="v=>v!=null&&change(item.field,Number(v))"/><div class="daily-actions"><el-button v-for="step in item.steps" :key="step" :disabled="!canWrite||busy" size="small" @click="add(item.field,step,item.max)">{{step>0?'+':''}}{{step}}</el-button></div></div>
+     <div v-for="item in numeric.slice(0,3)" :key="item.field"><b>{{item.name}}</b><span>{{record[item.field]??'未记录'}} {{labelOrText(item.unit)}}</span><el-input-number :disabled="!canWrite||busy" :model-value="record[item.field]" :min="0" :max="item.max" @change="v=>v!=null&&change(item.field,Number(v))"/><div class="daily-actions"><el-button v-for="step in item.steps" :key="step" :disabled="!canWrite||busy" size="small" @click="add(item.field,step,item.max)">{{step>0?'+':''}}{{step}}</el-button></div></div>
      <div v-for="item in [{field:'fruitStatus',name:'水果'},{field:'vegetableStatus',name:'蔬菜'}] as const" :key="item.field"><b>{{item.name}}</b><el-select :disabled="!canWrite||busy" :model-value="record[item.field]" @change="v=>change(item.field,v)"><el-option v-for="(name,value) in meals" :key="value" :label="name" :value="value"/></el-select></div>
     </div></section>
     <section class="soft-card daily-card"><h3>{{ uiText('活动', 'Activity') }}</h3><router-link :to="`/app/children/${childId}/activity`">打开运动与屏幕记录</router-link><div class="quick-grid"><div v-for="item in numeric.slice(3,6)" :key="item.field"><b>{{item.name}}</b><small v-if="activityOwned(item.field)" class="muted">由活动模块汇总，请修改来源记录</small><span>{{record[item.field]??'未记录'}} 分钟</span><el-input-number :disabled="!canWrite||busy||activityOwned(item.field)" :model-value="record[item.field]" :min="0" :max="1440" @change="v=>v!=null&&change(item.field,Number(v))"/><div class="daily-actions"><el-button v-for="step in item.steps" :key="step" :disabled="!canWrite||busy||activityOwned(item.field)" size="small" @click="add(item.field,step,1440)">+{{step}}</el-button></div></div></div></section>

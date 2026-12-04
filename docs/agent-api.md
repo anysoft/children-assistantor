@@ -1,20 +1,35 @@
 # API Key 与 Agent 接入
 
-账号设置 `/app/account` 提供 API Key 的创建、查看状态和撤销。Agent 可通过独立的 `/api/v1/agent` 接口读取关爱信息，以及在明确授权后更新每日记录、成长测量、任务和告警。此版本交付接入接口，不包含自主运行的 Agent 或定时自动操作。
+在账号设置 `/app/account` 的「API 授权」标签页创建密钥或点击已有密钥的「配置权限」。可搜索接口、逐项勾选、全选一个分类或全选当前范围可授权的操作。保存后，Agent 下次请求使用新配置，密钥字符串保持有效。
 
 ## 部署
 
-已有数据库按顺序执行尚未执行的迁移，包括 V036、V037，再执行 `sqls/upgrade/V038__agent_api_keys.sql`。新空库可使用 `sqls/full_schema.sql`，Compose 初始化链也已加入 V038。已有 MySQL 数据卷不会自动执行新迁移。部署后更新前后端服务。
+已有数据库按版本顺序执行缺失迁移，直到 `sqls/upgrade/V043__agent_business_grants.sql`，再更新前后端。V043 扩大授权清单的存储容量，已有密钥保留原儿童和操作范围。新空库可使用 `sqls/full_schema.sql` 或 Compose 初始化链。
 
-迁移只新增 `auth_api_key` 和版本记录，不生成任何默认密钥。API Key 依赖现有用户和儿童成员关系，无需另配服务器主密钥。
+## 授权范围
 
-## 授权模型
+- **指定儿童**是默认选项。选择儿童和操作后，Agent 可使用基础接口及目录内带儿童路径参数的授权业务接口。系统检查成员关系和原业务权限。
+- **整个账号**包括当前和未来可访问的儿童，支持账号级列表、按资源 ID 操作、创建档案及个人通知。平台后台操作还需要签发人具备相应平台权限，调用时会再次检查。
+- **全选可授权操作**保存一份明确的操作清单。系统新增接口后，需要在配置页面再次勾选。选择某个模块的读取权限不会授予同一资源的写入权限。
+- 登录、注册、刷新凭据、账号密码及身份修改、API Key 管理、成员授权、邀请、Owner 转移、后台账号状态和角色修改、机器人凭据和推送设备绑定均保留在原认证流程。API Key 可单独授权读取账号资料及脱敏的机器人配置。
+- 有效期为 1–365 天，默认 90 天。完整密钥只随创建响应返回一次，数据库保存 SHA-256 摘要。撤销会阻止后续请求。
 
-1. 使用正常账号登录，在账号设置中创建密钥；填写名称，明确选择儿童、操作权限和有效期（1–365 天，默认 90 天）。不支持通配儿童或自动授权未来加入的儿童。
-2. 创建时检查每个儿童与每项操作是否都在当前成员权限内。拥有平台管理员角色不会额外获得儿童访问权。
-3. 每次业务请求同时满足：密钥有效、所属账号有效、密钥包含该儿童和 scope、账号当前仍有对应儿童成员权限。
-4. 完整密钥只随创建响应返回一次；列表仅返回公开前缀和元信息。数据库只存 SHA-256 摘要，客户端不持久化完整密钥。丢失后创建新密钥，切换调用方配置，再撤销旧密钥。
-5. 撤销后的新请求返回 401；撤销不会中断已经开始执行的请求。密钥不能管理其他密钥、修改成员、转移 Owner、删除儿童或进入平台后台。
+## 业务接口与发现
+
+使用 `GET /api/v1/agent/capabilities` 获取本密钥已选的扩展业务接口，包含 `category`、`code`、`method`、`path` 和范围要求。后台权限变化也会反映在返回值中。用 `GET /api/v1/agent/me` 查看全部已授予的操作代码、`accountWide` 和当前可用的儿童 ID。
+
+扩展业务接口按原方法和路径提供。例如授权 `POST:/children/{childId}/temperatures` 后，调用 `POST /api/v1/agent/business/children/{childId}/temperatures`。参数、校验、分页、文件上传和下载格式沿用原业务接口。可在 Swagger 或 `/v3/api-docs` 查看模型。后端注册与授权共用[操作目录](../src/main/resources/agent-operations.tsv)。
+
+获取整个账号可授权业务权限的示例流程：
+
+1. 登录账号，在「账号设置 → API 授权」选择「创建 API Key」。
+2. 选择「整个账号」和「全选可授权操作」，设置有效期并创建。
+3. 将一次性显示的密钥配置为 Agent 的 `X-API-Key`，调用 `/api/v1/agent/capabilities` 获取操作清单。
+4. 需要缩权时点「配置权限」，取消操作或改为「指定儿童」，保存后即可生效。
+
+## 基础接口兼容性
+
+以下十项授权继续用于原有的基础关爱接口，升级不会给旧密钥自动追加扩展业务权限。
 
 密钥由安全随机数生成，格式为 `ca_<公开前缀>.<随机凭据>`。所有密钥时间按 UTC 存储，API 返回带 `Z` 的时间，界面按浏览器时区显示。资源 ID（包括 `childIds`）在 JSON 中使用字符串。
 
@@ -58,7 +73,7 @@ curl --fail-with-body -X PATCH \
 
 返回结构沿用 `{"code":0,"message":"success","data":...}`。401 表示密钥不可用或账号无效；403 表示 scope、儿童范围或当前成员权限不足；400 表示参数未通过业务校验。Swagger 的 “Agent API” 分组已声明 `X-API-Key` 鉴权，可查看具体请求和响应模型。
 
-## Agent 接口
+## 基础关爱接口
 
 以下路径均以 `/api/v1/agent` 为前缀。`GET /me` 返回 `apiKeyId`、名称、授予的 scopes 和当前仍有活跃成员关系的 childIds；它用于连接检查，具体业务能力还需通过对应接口验证。
 
@@ -94,15 +109,16 @@ curl --fail-with-body -X PATCH \
 |---|---|---|
 | GET | `/api/v1/me/api-keys` | 只列出自己的密钥元信息 |
 | GET | `/api/v1/me/api-keys/scopes` | 可授权范围的代码、名称和描述 |
-| POST | `/api/v1/me/api-keys` | `{name,scopes,childIds,expiresInDays}`，返回 `{apiKey,secret}` |
+| POST | `/api/v1/me/api-keys` | `{name,scopes,childIds,expiresInDays,accountWide}`，返回 `{apiKey,secret}` |
+| PUT | `/api/v1/me/api-keys/{id}/permissions` | 更新 `{accountWide,childIds,scopes}`，仅限本人的有效密钥 |
 | DELETE | `/api/v1/me/api-keys/{id}` | 撤销自己的密钥，重复撤销不改变状态 |
+
+`accountWide` 默认为 false，必须提供非空 `childIds`。选择 true 时传空数组。
 
 密钥列表、创建响应及 Agent 响应设置 `Cache-Control: no-store`。Agent 业务接口拒绝账号 JWT，避免调用方误用登录会话。
 
 ## 审计与验证
 
-创建和撤销写入现有审计日志，操作为 `API_KEY_CREATE`、`API_KEY_REVOKE`。已通过鉴权的 Agent 请求额外记录 `operator_type=API_KEY`、密钥 ID、所属账号、方法、路径、儿童 ID、HTTP 状态与结果；业务操作继续保留原业务审计。密钥元信息记录最近通过鉴权的时间和连接来源 IP，来源使用服务端看到的对端地址（经代理部署时可能为代理 IP）。不会记录请求头、查询参数、正文、响应或完整密钥。未知/无效密钥未能解析出身份，不产生该密钥的请求审计。
+创建、改配和撤销会记录 `API_KEY_CREATE`、`API_KEY_PERMISSIONS` 和 `API_KEY_REVOKE`。已通过鉴权的 Agent 请求额外记录 `operator_type=API_KEY`、密钥 ID、所属账号、方法、路径、儿童 ID、HTTP 状态与结果；业务操作继续保留原业务审计。密钥元信息记录最近通过鉴权的时间和连接来源 IP，来源使用服务端看到的对端地址（经代理部署时可能为代理 IP）。不会记录请求头、查询参数、正文、响应或完整密钥。未知/无效密钥未能解析出身份，不产生该密钥的请求审计。
 
 回归测试包含真实 Spring Security 过滤器链、真实 MyBatis + 隔离 H2 的密钥持久化、儿童范围与 scope 拒绝、当前成员权限变化、账号停用、过期/撤销、跨账号撤销、跨儿童资源 ID、儿童时区和浏览器一次性展示。前端 Playwright 使用隔离 mock API，不访问业务数据库。真实 MySQL 与部署联调需在隔离环境另行执行。
-
-本次验证：API Key 专项 36 项通过；完整后端回归 222 项通过、115 项因未配置隔离 MySQL 而跳过，Maven 打包成功；前端生产构建、11 项单元测试与桌面/手机 2 项 API Key 浏览器回归通过。V038 与全量 SQL 内容一致、迁移版本无重复、Compose 初始化链完整。本机使用 JDK 26，验证时显式开启注解处理、预加载 Mockito agent 并使用 AWT headless 模式；项目目标仍为 Java 21。本次未连接真实 MySQL，也未执行线上迁移或部署。

@@ -1,3 +1,4 @@
+import { optionLabel, enumLabel } from './labels'
 export type DevelopmentField={key:string;label:string;type:string;required:boolean;options?:string[]}
 export type DevelopmentResource={name:string;path:string;label:string;dateField:string;timestamp:boolean;fields:DevelopmentField[]}
 export const developmentResources:DevelopmentResource[]=[
@@ -1114,4 +1115,8 @@ export const developmentResources:DevelopmentResource[]=[
 ]
 export const developmentLabels:Record<string,string>={PARENT:'家长',GRANDPARENT:'祖辈',TEACHER:'教师',SCHOOL:'学校',DOCTOR:'医生',THERAPIST:'治疗师',PROFESSIONAL_ASSESSMENT:'专业评估',OTHER:'其他',NOT_OBSERVED:'尚未观察',EMERGING:'正在出现',ACHIEVED:'已观察到达成',NOT_APPLICABLE:'明确不适用',UNKNOWN:'不确定',NOT_RECORDED:'未记录',LOW:'较低',MEDIUM:'中等',HIGH:'较高',VARIABLE:'有变化',NORMAL:'一般',GOOD:'良好',HOME:'家庭',COURSE:'课程',SOCIAL:'社交',MEAL:'用餐',BEDTIME:'睡前',HOMEWORK:'作业',SPORT:'运动',MEDICAL:'就医',HAPPY:'开心',CALM:'平静',EXCITED:'兴奋',SAD:'难过',ANGRY:'生气',ANXIOUS:'担心',FRUSTRATED:'受挫',FEARFUL:'害怕',IRRITABLE:'烦躁',FOCUS:'专注',COOPERATION:'合作',INDEPENDENCE:'独立',PERSISTENCE:'坚持',IMPULSIVITY:'冲动行为',FRUSTRATION:'受挫应对',ROUTINE:'日常安排',TRANSITION:'活动切换',CONFLICT:'冲突',TANTRUM:'强烈情绪表达',RULE_FOLLOWING:'遵守约定',INTEREST:'兴趣',STRENGTH:'优势',TALENT:'特长记录',PREFERENCE:'偏好',READING:'阅读',WRITING:'书写',MATH_PRACTICE:'数学练习',MEMORIZATION:'记忆练习',PROJECT:'项目活动',CREATIVE:'创作',MUSIC_PRACTICE:'音乐练习',NOT_STARTED:'未开始',IN_PROGRESS:'进行中',COMPLETED:'已完成',PARTIAL:'部分完成',NOT_COMPLETED:'未完成',NEEDS_SUPPORT:'需要支持',DEVELOPING:'发展中',EXPECTED:'符合观察者预期',EXCELLENT:'表现突出',PRESENT:'出勤',ABSENT:'缺勤',EXCUSED:'请假',DEVELOPMENT:'发育',BEHAVIOR:'行为',LEARNING:'学习',SCHOOL_SCREENING:'学校筛查'}
 Object.assign(developmentLabels,{INITIATED_INTERACTION:'主动互动',RESPONDED_INTERACTION:'回应互动',COOPERATIVE_PLAY:'合作游戏',PARALLEL_PLAY:'平行游戏',GROUP_ACTIVITY:'集体活动',SHARING:'分享',HELPING:'帮助',MUSIC:'音乐',ART:'艺术',SCIENCE:'科学',MATH:'数学',LANGUAGE:'语言',BUILDING:'搭建',CODING:'编程',NATURE:'自然'})
-export const developmentLabel=(value:unknown)=>value==null?'未记录':developmentLabels[String(value)]||String(value)
+export function developmentLabel(value: unknown) {
+  if (value == null) return enumLabel('NOT_RECORDED')
+  const key = String(value)
+  return developmentLabels[key] ? optionLabel(key, developmentLabels[key]) : enumLabel(key)
+}

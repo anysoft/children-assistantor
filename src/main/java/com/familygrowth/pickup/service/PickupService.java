@@ -1,5 +1,8 @@
 package com.familygrowth.pickup.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper; import com.familygrowth.children.service.ChildService; import com.familygrowth.common.exception.*; import com.familygrowth.course.service.ScheduleService; import com.familygrowth.pickup.dto.PickupPlanRequest; import com.familygrowth.pickup.entity.*; import com.familygrowth.pickup.enums.PickupStatus; import com.familygrowth.pickup.mapper.*; import lombok.RequiredArgsConstructor; import org.springframework.stereotype.Service; import org.springframework.transaction.annotation.Transactional; import org.springframework.util.StringUtils;
+import com.familygrowth.course.entity.CourseSchedule;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.time.*; import java.util.List;
 import com.familygrowth.member.enums.ChildAction;import com.familygrowth.member.service.ChildPermissionService;import com.familygrowth.system.audit.service.AuditService;import com.familygrowth.system.security.SecurityUtils;
 import com.familygrowth.daily.service.DailyTaskService;import com.familygrowth.daily.service.TimelineService;import com.familygrowth.daily.service.ChildTimeService;
@@ -11,6 +14,23 @@ public class PickupService {
  public PickupPlan getPlan(long id){PickupPlan p=planMapper.selectById(id);if(p==null)throw new ResourceNotFoundException("接送计划",id);return p;}
  public PickupRecord getRecord(long id){PickupRecord r=recordMapper.selectById(id);if(r==null)throw new ResourceNotFoundException("接送记录",id);return r;}
  public List<PickupPlan> plans(long childId){permissions.require(childId,ChildAction.VIEW_PICKUP);childService.get(childId);return planMapper.selectList(new LambdaQueryWrapper<PickupPlan>().eq(PickupPlan::getChildId,childId).orderByAsc(PickupPlan::getExpectedPickupTime));}
+ public record PickupDay(LocalDate date, List<PickupPlan> plans) {}
+
+ public List<PickupDay> upcoming(long childId) {
+     permissions.require(childId, ChildAction.VIEW_PICKUP);
+     LocalDate start = childTime.today(childId);
+     List<PickupDay> days = start.datesUntil(start.plusDays(7))
+             .map(date -> new PickupDay(date, new ArrayList<>())).toList();
+     for (PickupPlan plan : activePlans(childId)) {
+         CourseSchedule schedule = linkedSchedule(plan);
+         for (PickupDay day : days) {
+             if (applies(plan, schedule, day.date())) day.plans().add(plan);
+         }
+     }
+     days.forEach(day -> day.plans().sort(Comparator.comparing(PickupPlan::getExpectedPickupTime)
+             .thenComparing(PickupPlan::getId)));
+     return days.stream().filter(day -> !day.plans().isEmpty()).toList();
+ }
  @Transactional public void delete(long id){PickupPlan p=getPlan(id);permissions.require(p.getChildId(),ChildAction.MANAGE_PICKUP);planMapper.deleteById(id);audit.record("DELETE","PICKUP_PLAN",id,p.getChildId(),null);}
  @Transactional public List<PickupRecord> today(long childId){permissions.require(childId,ChildAction.VIEW_PICKUP);childService.get(childId);LocalDate today=childTime.today(childId);for(PickupPlan p:activePlans(childId)){if(appliesToday(p,today))ensureRecord(p,today);}return recordMapper.selectList(new LambdaQueryWrapper<PickupRecord>().eq(PickupRecord::getChildId,childId).eq(PickupRecord::getScheduleDate,today).orderByAsc(PickupRecord::getExpectedPickupTime));}
  @Transactional public int generateTodayRecords(){int created=0;List<PickupPlan> active=planMapper.selectList(new LambdaQueryWrapper<PickupPlan>().eq(PickupPlan::getEnabled,true).eq(PickupPlan::getStatus,"ACTIVE"));for(PickupPlan p:active){LocalDate today=childTime.today(p.getChildId());if(appliesToday(p,today)&&ensureRecord(p,today))created++;}return created;}
@@ -23,7 +43,21 @@ public class PickupService {
  public List<PickupRecord> dueBetween(LocalDateTime from,LocalDateTime to){return recordMapper.selectList(new LambdaQueryWrapper<PickupRecord>().eq(PickupRecord::getPickupStatus,PickupStatus.PENDING).between(PickupRecord::getExpectedPickupTime,from,to));}
  public List<PickupRecord> pendingOverdue(LocalDateTime from,LocalDateTime to){return recordMapper.selectList(new LambdaQueryWrapper<PickupRecord>().eq(PickupRecord::getPickupStatus,PickupStatus.PENDING).between(PickupRecord::getExpectedPickupTime,from.minusHours(24),to));}
  private List<PickupPlan> activePlans(long childId){return planMapper.selectList(new LambdaQueryWrapper<PickupPlan>().eq(PickupPlan::getChildId,childId).eq(PickupPlan::getEnabled,true).eq(PickupPlan::getStatus,"ACTIVE"));}
- private boolean appliesToday(PickupPlan p,LocalDate d){if(p.getCourseScheduleId()==null)return true;try{var s=scheduleService.get(p.getCourseScheduleId());return s.getDayOfWeek()==d.getDayOfWeek().getValue()&&!d.isBefore(s.getValidFrom())&&(s.getValidTo()==null||!d.isAfter(s.getValidTo()));}catch(ResourceNotFoundException removedSchedule){return false;}}
+ private CourseSchedule linkedSchedule(PickupPlan plan) {
+     if (plan.getCourseScheduleId() == null) return null;
+     try { return scheduleService.get(plan.getCourseScheduleId()); }
+     catch (ResourceNotFoundException removedSchedule) { return null; }
+ }
+ private boolean appliesToday(PickupPlan plan, LocalDate date) {
+     return applies(plan, linkedSchedule(plan), date);
+ }
+ private boolean applies(PickupPlan plan, CourseSchedule schedule, LocalDate date) {
+     if (plan.getCourseScheduleId() == null) return true;
+     return schedule != null && schedule.getDayOfWeek() == date.getDayOfWeek().getValue()
+             && !date.isBefore(schedule.getValidFrom())
+             && (schedule.getValidTo() == null || !date.isAfter(schedule.getValidTo()))
+             && !scheduleService.cancelledForHoliday(schedule, date);
+ }
  private boolean ensureRecord(PickupPlan p,LocalDate date){long count=recordMapper.selectCount(new LambdaQueryWrapper<PickupRecord>().eq(PickupRecord::getPickupPlanId,p.getId()).eq(PickupRecord::getScheduleDate,date));if(count>0)return false;PickupRecord r=new PickupRecord();r.setPickupPlanId(p.getId());r.setChildId(p.getChildId());r.setScheduleDate(date);r.setExpectedPickupTime(LocalDateTime.of(date,p.getExpectedPickupTime()));r.setPickupUserId(p.getPickupUserId());r.setPickupStatus(PickupStatus.PENDING);r.setStatus("ACTIVE");try{recordMapper.insert(r);dailyTasks.syncPickupTask(r.getChildId(),r.getId(),date,r.getExpectedPickupTime().toLocalTime()+" 接孩子");return true;}catch(org.springframework.dao.DuplicateKeyException concurrent){return false;}}
  private void validate(PickupPlanRequest r){childService.get(r.childId());if(r.courseScheduleId()!=null){var s=scheduleService.get(r.courseScheduleId());if(!s.getChildId().equals(r.childId()))throw new BusinessException("课程安排不属于指定儿童");}}
  private void copy(PickupPlanRequest r,PickupPlan p){p.setChildId(r.childId());p.setCourseScheduleId(r.courseScheduleId());p.setPickupType(r.pickupType());p.setPickupLocation(r.pickupLocation());p.setExpectedPickupTime(r.expectedPickupTime());p.setRemindBeforeMinutes(r.remindBeforeMinutes());p.setGracePeriodMinutes(r.gracePeriodMinutes());p.setEnabled(r.enabled());p.setPickupUserId(r.pickupUserId());p.setRemark(r.remark());p.setStatus(StringUtils.hasText(r.status())?r.status():"ACTIVE");}

@@ -2,7 +2,9 @@
 
 MySQL 8.0+，InnoDB，utf8mb4。
 
-最新迁移为 V041；在 V040 之后执行 `upgrade/V041__app_bot_alert_chat.sql`，为儿童群告警增加应用机器人的目标群。
+最新迁移为 V043。在 V042 家庭食品之后执行 `upgrade/V043__agent_business_grants.sql`，支持保存逐项授权的 Agent 接口清单。已有密钥保持原有授权。
+
+V041；在 V040 之后执行 `upgrade/V041__app_bot_alert_chat.sql`，为儿童群告警增加应用机器人的目标群。
 
 V040，新增儿童应用机器人、成员绑定与命令事件去重表。升级到 V039 后执行 `upgrade/V040__child_command_bot.sql`。
 

@@ -8,6 +8,15 @@ import org.springframework.context.annotation.*;
 
 @Configuration
 public class OpenApiConfig {
+    @Bean org.springdoc.core.customizers.OpenApiCustomizer agentAuthentication() {
+        return spec -> spec.getPaths().forEach((path, item) -> {
+            if (path.startsWith("/api/v1/agent/")) {
+                item.readOperations().forEach(op -> op.setSecurity(java.util.List.of(
+                        new io.swagger.v3.oas.models.security.SecurityRequirement().addList("AgentApiKey"))));
+            }
+        });
+    }
+
     @Bean OpenAPI familyGrowthOpenApi() {
         return new OpenAPI().components(new Components()
                 .addSecuritySchemes("AgentApiKey", new SecurityScheme().type(SecurityScheme.Type.APIKEY)

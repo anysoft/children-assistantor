@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { labelOrText, enumLabel } from "@/utils/labels"
+
+
 import { t as uiText } from '@/utils/language'
 import {computed,reactive,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
@@ -28,7 +31,7 @@ watch(childId,()=>{dialog.value=false;void load()},{immediate:true})
  <el-form-item label="综合缺失提醒"><el-switch v-model="setting.missingDataAlertEnabled"/></el-form-item><el-form-item label="自动生成任务"><el-switch v-model="setting.taskAutoGenerateEnabled"/></el-form-item>
  <el-form-item label="儿童当地提醒时间"><el-time-picker v-model="setting.dailyCheckinRemindTime" value-format="HH:mm:ss" format="HH:mm" :clearable="false"/></el-form-item>
  <el-form-item label="时区覆盖（留空跟随儿童资料）"><el-input v-model="setting.timezoneOverride" placeholder="如 Asia/Shanghai，可留空"/></el-form-item></div><el-button v-if="canWrite" :loading="saving" type="primary" @click="saveSetting">保存设置</el-button></el-form></section>
- <div class="member-grid"><div v-for="item in items" :key="item.id" class="soft-card"><el-tag>{{labels[item.taskType]||'关联任务'}}</el-tag> <el-tag :type="item.enabled?'success':'info'">{{item.enabled?'已启用':'已停用'}}</el-tag><h3>{{item.title}}</h3><p>{{item.description}}</p><p class="muted">目标 {{item.targetValue??'完成'}} {{item.targetUnit}} · {{item.daysOfWeek==='1,2,3,4,5,6,7'?'每天':'周 '+item.daysOfWeek}}</p><p class="muted">{{item.startDate}} 起{{item.endDate?'，至 '+item.endDate:''}}<span v-if="item.reminderEnabled"> · {{item.reminderTime?.slice(0,5)}} 提醒</span></p><template v-if="canWrite"><el-button @click="edit(item)">{{ uiText('编辑', 'Edit') }}</el-button><el-button type="danger" plain @click="remove(item)">{{ uiText('删除', 'Delete') }}</el-button></template></div></div>
+ <div class="member-grid"><div v-for="item in items" :key="item.id" class="soft-card"><el-tag>{{labels[item.taskType]||'关联任务'}}</el-tag> <el-tag :type="item.enabled?'success':'info'">{{item.enabled?'已启用':'已停用'}}</el-tag><h3>{{item.title}}</h3><p>{{item.description}}</p><p class="muted">目标 {{item.targetValue??'完成'}} {{labelOrText(item.targetUnit)}} · {{item.daysOfWeek==='1,2,3,4,5,6,7'?'每天':'周 '+item.daysOfWeek}}</p><p class="muted">{{item.startDate}} 起{{item.endDate?'，至 '+item.endDate:''}}<span v-if="item.reminderEnabled"> · {{item.reminderTime?.slice(0,5)}} 提醒</span></p><template v-if="canWrite"><el-button @click="edit(item)">{{ uiText('编辑', 'Edit') }}</el-button><el-button type="danger" plain @click="remove(item)">{{ uiText('删除', 'Delete') }}</el-button></template></div></div>
  <el-empty v-if="!items.length" description="还没有每日关注事项"/>
  <el-dialog v-model="dialog" :title="editing?'编辑关注事项':'添加关注事项'" width="min(560px,94vw)"><el-form label-position="top">
  <el-form-item :label="uiText('类型', 'Type')"><el-select v-model="form.taskType" @change="v=>form.comparisonType=v==='SCREEN'?'MAX_TARGET':'MIN_TARGET'"><el-option v-for="(label,value) in labels" :key="value" :value="value" :label="label"/></el-select></el-form-item>

@@ -8,6 +8,7 @@ import com.familygrowth.nutrition.entity.*;
 import com.familygrowth.nutrition.enums.*;
 import com.familygrowth.nutrition.service.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
@@ -31,6 +32,16 @@ public class NutritionController {
     @PutMapping("/meal-items/{id}") public ApiResponse<ItemView> itemUpdate(@PathVariable long id,@Valid @RequestBody Item r){return ApiResponse.success(meals.updateItem(id,r));}
     @DeleteMapping("/meal-items/{id}") public ApiResponse<Void> itemDelete(@PathVariable long id){meals.deleteItem(id);return ApiResponse.success();}
     @PostMapping("/children/{childId}/nutrition/quick-milk") public ApiResponse<MealView> milk(@PathVariable long childId,@RequestParam long foodId,@RequestParam BigDecimal ml){return ApiResponse.success(meals.quickMilk(childId,foodId,ml));}
+    public record FamilyFood(@NotBlank @Size(max=200) String name,
+                             @NotNull @Positive @Digits(integer=14, fraction=6) BigDecimal gramsPerPiece) {}
+    @PostMapping("/children/{childId}/foods")
+    public ApiResponse<FoodCatalogService.FoodDetail> createFood(@PathVariable long childId, @Valid @RequestBody FamilyFood request) {
+        return ApiResponse.success(catalog.createFamilyFood(childId, request.name(), request.gramsPerPiece()));
+    }
+    @GetMapping("/children/{childId}/foods/search")
+    public ApiResponse<PageResponse<FoodItem>> familyFoods(@PathVariable long childId, @RequestParam(defaultValue="") String q) {
+        return ApiResponse.success(catalog.search(childId, q, null, null, 1, 50, false));
+    }
     @GetMapping("/foods/search") public ApiResponse<PageResponse<FoodItem>> foods(@RequestParam(required=false)String q,@RequestParam(required=false)FoodCategory category,@RequestParam(required=false)FoodType foodType,@RequestParam(defaultValue="1")long page,@RequestParam(defaultValue="20")long size){return ApiResponse.success(catalog.search(q,category,foodType,page,size,false));}
     @GetMapping("/foods/{id}") public ApiResponse<FoodCatalogService.FoodDetail> food(@PathVariable long id){return ApiResponse.success(catalog.food(id));}
     @GetMapping("/children/{childId}/foods/recent") public ApiResponse<List<FoodItem>> recent(@PathVariable long childId){return ApiResponse.success(meals.list(childId,calculation.today(childId)).stream().flatMap(m->m.items().stream()).map(i->catalog.food(i.item().getFoodId()).food()).distinct().limit(20).toList());}

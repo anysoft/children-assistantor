@@ -8,7 +8,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;import 
   ChildMemberRole.VIEWER,EnumSet.of(ChildAction.VIEW_PROFILE,ChildAction.VIEW_COURSE,ChildAction.VIEW_PICKUP,ChildAction.VIEW_ALERT,ChildAction.VIEW_DAILY,ChildAction.VIEW_HEALTH,ChildAction.VIEW_ACTIVITY,ChildAction.VIEW_SLEEP,ChildAction.VIEW_TIMELINE,ChildAction.VIEW_GROWTH,ChildAction.VIEW_NUTRITION),
   ChildMemberRole.PICKUP_ONLY,EnumSet.of(ChildAction.VIEW_COURSE,ChildAction.VIEW_PICKUP,ChildAction.CONFIRM_PICKUP,ChildAction.VIEW_TIMELINE));
  public ChildMember require(long childId,ChildAction action){return require(SecurityUtils.currentUser().id(),childId,action);}
- public ChildMember require(long userId,long childId,ChildAction action){ChildMember member=find(userId,childId);if(member==null||!"ACTIVE".equals(member.getStatus())||!MATRIX.getOrDefault(member.getMemberRole(),Set.of()).contains(action))throw new ForbiddenException("无权访问该儿童资源");return member;}
+ public ChildMember require(long userId,long childId,ChildAction action){
+  var key=SecurityUtils.apiKeyOrNull();
+  if(key!=null) key.requireChild(childId);
+  ChildMember member=find(userId,childId);if(member==null||!"ACTIVE".equals(member.getStatus())||!MATRIX.getOrDefault(member.getMemberRole(),Set.of()).contains(action))throw new ForbiddenException("无权访问该儿童资源");return member;}
  public ChildMember find(long userId,long childId){return mapper.selectOne(new LambdaQueryWrapper<ChildMember>().eq(ChildMember::getUserId,userId).eq(ChildMember::getChildId,childId).eq(ChildMember::getStatus,"ACTIVE").last("LIMIT 1"));}
  public boolean can(ChildMemberRole role,ChildAction action){return MATRIX.getOrDefault(role,Set.of()).contains(action);}
 }

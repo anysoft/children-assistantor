@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.*;
 @Data @EqualsAndHashCode(callSuper=true) @TableName("food_item")
 public class FoodItem extends BaseEntity {
+    private Long ownerChildId;
     private String foodCode;
     private String nameCn;
     private String nameEn;

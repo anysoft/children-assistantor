@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useChildrenStore } from '@/stores/children'
+import CreateFamilyFood from "@/components/CreateFamilyFood.vue"
+
 import { t as uiText } from '@/utils/language'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -12,10 +15,14 @@ const recipeTypes: Record<string, string> = {
   SNACK: '加餐', DESSERT: '甜点', DRINK: '饮品', STAPLE: '主食', OTHER: '其他',
 }
 const difficulties: Record<string, string> = { EASY: '简单', MEDIUM: '中等', HARD: '进阶' }
-const units = { G: '克', ML: '毫升', SERVING: '份', PREPARED_ML: '冲调后毫升' }
+const units = computed(() => ({ G: uiText('克','Grams'), ML: uiText('毫升','Milliliters'), PIECE: uiText('个','Pieces'), SERVING: uiText('份','Servings'), PREPARED_ML: uiText('冲调后毫升','Prepared mL') }))
 const safetyLabels: Record<string, string> = { SAFE: '未发现冲突', CONFLICT: '存在过敏冲突', UNKNOWN: '过敏信息未知' }
 const route = useRoute()
 const childId = computed(() => String(route.params.childId))
+const children = useChildrenStore()
+const canCreateFood = computed(() => ['CHILD_OWNER', 'CHILD_ADMIN', 'GUARDIAN'].includes(
+  children.children.find(child => String(child.childId) === childId.value)?.memberRole || ''
+))
 const meal = ref<'breakfast' | 'mainMeal'>()
 const place = ref<'school' | 'home'>()
 function labels(r: Recipe) {
@@ -74,10 +81,12 @@ async function load() {
   }
 }
 
+const foodQuery = ref('')
 async function searchFoods(term: string) {
+  foodQuery.value = term
   const request = ++foodRequest
   try {
-    const page = await nutritionApi.foods(term)
+    const page = await nutritionApi.familyFoods(childId.value, term)
     if (request === foodRequest) foodOptions.value = page.records
   } catch {
     if (request === foodRequest) ElMessage.error('食品目录搜索失败，请重试')
@@ -140,6 +149,14 @@ function startEdit() {
   void searchFoods('')
 }
 
+function selectCreatedFood(item: RecipeIngredient, detail: FoodDetail) {
+  ++foodRequest
+  foods.value[detail.food.id] = detail
+  foodOptions.value = [detail.food, ...foodOptions.value.filter(f => f.id !== detail.food.id)]
+  item.foodId = detail.food.id
+  item.unit = 'PIECE'
+  item.servingId = null
+}
 function foodChanged(item: RecipeIngredient) {
   item.servingId = null
   void loadFood(item.foodId)
@@ -186,6 +203,10 @@ async function save() {
 }
 
 watch(childId, () => {
+  ++foodRequest
+  foodOptions.value = []
+  foods.value = {}
+  foodQuery.value = ''
   detailOpen.value = false
   form.value = undefined
   void load()
@@ -277,7 +298,7 @@ watch(childId, () => {
           <el-form-item :label="uiText('食品', 'Foods')" required>
             <el-select v-model="item.foodId" filterable remote :remote-method="searchFoods" placeholder="搜索食品目录" @change="foodChanged(item)">
               <el-option v-for="food in optionsFor(item)" :key="food.id" :value="food.id" :label="food.nameCn + (food.brandName ? ' · ' + food.brandName : '')" />
-            </el-select>
+            </el-select><CreateFamilyFood v-if="canCreateFood" :child-id="childId" :query="foodQuery" @created="food => selectCreatedFood(item, food)" />
           </el-form-item>
           <div class="fields">
             <el-form-item label="用量" required><el-input-number v-model="item.amount" :min="0.000001" /></el-form-item>

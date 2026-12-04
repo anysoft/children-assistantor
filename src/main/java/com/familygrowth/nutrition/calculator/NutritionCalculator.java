@@ -22,6 +22,9 @@ public class NutritionCalculator {
             case G -> new Quantity(amount, null, null, false, QuantityQuality.MEASURED);
             case ML -> new Quantity(null, amount, null, false, QuantityQuality.MEASURED);
             case PREPARED_ML -> new Quantity(preparation == null ? null : scale(preparation.getPowderGrams(), amount, preparation.getPreparedVolumeMl()), amount, null, true, QuantityQuality.MEASURED);
+            case PIECE -> new Quantity(serving == null ? null : multiply(serving.getGramsEquivalent(), amount),
+                    serving == null ? null : multiply(serving.getMlEquivalent(), amount), null, false,
+                    serving == null ? QuantityQuality.EXACT : QuantityQuality.ESTIMATED);
             case SERVING -> {
                 if (serving == null) throw new BusinessException("请选择该食品的标准份量");
                 boolean estimate = serving.getDataQuality() == DataQuality.ESTIMATED || serving.getDataQuality() == DataQuality.UNKNOWN;

@@ -5,7 +5,7 @@
 
 ## API Key 与 Agent 接入
 
-账号设置可为 Agent 创建按儿童、操作权限和有效期授权的 API Key，完整密钥仅展示一次，支持撤销和调用审计。独立 `/api/v1/agent` 接口支持儿童档案、每日记录、成长测量、任务、告警和课表；每次调用继续校验账号与当前儿童成员权限。部署前须执行至 V038；授权模型、接口和调用示例见 [Agent API 接入文档](docs/agent-api.md)。
+账号设置支持按业务分类搜索、逐项授权和全选，可配置指定儿童或整个账号。Agent 用 `/api/v1/agent/capabilities` 查询已选业务接口，调用时沿用签发账号的业务权限。有效密钥可随时改配或撤销。部署前须升级至 V043。详见 [Agent API 接入文档](docs/agent-api.md)。
 
 ## Reports & Longitudinal Record Core V1（Phase 14B）
 
@@ -205,3 +205,9 @@ export FEISHU_ALERT_IMAGE_KEY=img_xxx  # 可选，卡片配图需先上传取得
 资源 ID 在 JSON 中为十进制字符串；分页数、年龄、测量值仍是数字。保留 com.familygrowth Java 命名空间和 family_growth 历史数据库名以兼容已有部署，正式项目名统一 children-assistantor。
 
 第 5 个会话 Daily / Daily Task / Timeline 的历史要求、现有能力、本轮修复与验收边界见 [Daily 恢复核对记录](docs/daily-restoration-audit.md)。
+
+### 大陆节假日与学校课表
+
+后端订阅 [ShuYZ 大陆放假日历](https://github.com/lanceliao/china-holiday-calender) 的 `holidayCal-HO.ics`。启动时加载内置快照或上次成功同步的缓存，一分钟后检查更新，此后每 24 小时同步一次。缓存保存在后端持久化目录 `private-health/calendar`，下载或解析失败时继续沿用已有数据。
+
+放假日期会跳过学校课程及关联的接送提醒。兴趣课、培训课和独立接送计划照常执行。周课表模板保留原有安排，调休补班日不自动补排学校课程。
