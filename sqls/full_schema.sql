@@ -2597,3 +2597,12 @@ CREATE TABLE auth_api_key (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Scoped Agent API credentials';
 
 INSERT INTO schema_version(version,description) VALUES('V038','Scoped Agent API keys');
+CREATE TABLE child_alert_route (
+ child_id BIGINT NOT NULL PRIMARY KEY,
+ delivery_mode VARCHAR(12) NOT NULL,
+ platform VARCHAR(10) NOT NULL,
+ minimum_level VARCHAR(10) NOT NULL,
+ hook_cipher TEXT NULL,
+ secret_cipher TEXT NULL
+);
+INSERT INTO schema_version(version,description) VALUES('V039','Child owner group alert settings');

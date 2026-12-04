@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as uiText } from '@/utils/language'
 import {computed,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {dailyApi} from '@/api'
@@ -12,7 +13,7 @@ async function load(){const run=++generation;loading.value=true;try{const result
 watch([childId,filter,range],()=>{page.value=1;events.value=[];void load()},{immediate:true})
 </script>
 <template>
- <div><h1 class="page-title">成长时间轴</h1><p class="page-subtitle">留住成长与生活中的重要时刻。</p>
+ <div><h1 class="page-title">{{ uiText('成长时间轴', 'Growth timeline') }}</h1><p class="page-subtitle">留住成长与生活中的重要时刻。</p>
  <div class="timeline-filters"><el-radio-group v-model="filter"><el-radio-button value="">全部</el-radio-button><el-radio-button value="GROWTH">成长</el-radio-button><el-radio-button value="DAILY_CHECKIN">生活</el-radio-button><el-radio-button value="PICKUP">接送</el-radio-button><el-radio-button value="ALERT">告警</el-radio-button></el-radio-group>
  <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期"/></div>
  <div v-loading="loading"><section v-for="(items,date) in groups" :key="date" class="timeline-day"><h3>{{date}}</h3><el-timeline><el-timeline-item v-for="item in items" :key="item.id" :timestamp="item.eventTime?.slice(0,5)||item.eventAt?.slice(11,16)" placement="top"><div class="soft-card"><span class="muted">{{labels[item.eventType]||'生活记事'}}</span><h3>{{item.title}}</h3><p class="muted">{{item.summary}}</p></div></el-timeline-item></el-timeline></section>

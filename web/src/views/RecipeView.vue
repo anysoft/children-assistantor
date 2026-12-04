@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as uiText } from '@/utils/language'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -194,7 +195,7 @@ watch(childId, () => {
 <template>
   <section>
     <div class="title-row">
-      <h1 class="page-title">家庭菜谱</h1>
+      <h1 class="page-title">{{ uiText('家庭菜谱', 'Family recipes') }}</h1>
       <el-button type="primary" @click="startNew">新建菜谱</el-button>
     </div>
     <el-alert title="过敏信息未知时，请先核对所有原料。菜谱建议不能替代医生诊断。" type="warning" :closable="false" />
@@ -208,7 +209,7 @@ watch(childId, () => {
     </div>
     <el-input v-if="recipes.length" v-model="query" class="search" aria-label="搜索菜谱" placeholder="按名称搜索菜谱" clearable />
     <el-alert v-if="error" :title="error" type="error" :closable="false">
-      <el-button link @click="load">重试</el-button>
+      <el-button link @click="load">{{ uiText('重试', 'Retry') }}</el-button>
     </el-alert>
     <div v-else v-loading="loading" class="cards">
       <el-empty v-if="!loading && !visibleRecipes.length" :description="query ? '没有匹配的菜谱' : '暂无系统或家庭菜谱'">
@@ -234,14 +235,14 @@ watch(childId, () => {
         <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
         <template v-if="detail">
           <p>准备 {{ detail.recipe.prepMinutes ?? '—' }} 分钟 · 烹饪 {{ detail.recipe.cookMinutes ?? '—' }} 分钟</p>
-          <h3>原料</h3>
+          <h3>{{ uiText('原料', 'Ingredients') }}</h3>
           <ul>
             <li v-for="item in detail.ingredients" :key="item.id">
               {{ foods[item.foodId]?.food.nameCn || '食品 ' + item.foodId }} · {{ item.amount }} {{ units[item.unit] }}
               {{ item.isOptional ? '（可选）' : '' }} {{ item.remark }}
             </li>
           </ul>
-          <h3>制作步骤</h3>
+          <h3>{{ uiText('制作步骤', 'Instructions') }}</h3>
           <p class="instructions">{{ detail.recipe.instructions }}</p>
           <el-button v-if="detail.recipe.visibility === 'PRIVATE'" type="primary" @click="startEdit">编辑菜谱</el-button>
         </template>
@@ -269,11 +270,11 @@ watch(childId, () => {
           <el-form-item label="烹饪时间（分钟）"><el-input-number v-model="form.cookMinutes" :min="0" :precision="0" /></el-form-item>
         </div>
         <el-form-item label="简介"><el-input v-model="form.description" type="textarea" maxlength="5000" /></el-form-item>
-        <el-form-item label="制作步骤" required><el-input v-model="form.instructions" type="textarea" :rows="4" maxlength="10000" /></el-form-item>
-        <h3>原料</h3>
+        <el-form-item :label="uiText('制作步骤', 'Instructions')" required><el-input v-model="form.instructions" type="textarea" :rows="4" maxlength="10000" /></el-form-item>
+        <h3>{{ uiText('原料', 'Ingredients') }}</h3>
         <fieldset v-for="(item, index) in form.ingredients" :key="index" class="ingredient">
           <legend>原料 {{ index + 1 }}</legend>
-          <el-form-item label="食品" required>
+          <el-form-item :label="uiText('食品', 'Foods')" required>
             <el-select v-model="item.foodId" filterable remote :remote-method="searchFoods" placeholder="搜索食品目录" @change="foodChanged(item)">
               <el-option v-for="food in optionsFor(item)" :key="food.id" :value="food.id" :label="food.nameCn + (food.brandName ? ' · ' + food.brandName : '')" />
             </el-select>
@@ -287,14 +288,14 @@ watch(childId, () => {
               </el-select>
             </el-form-item>
           </div>
-          <el-form-item label="备注"><el-input v-model="item.remark" maxlength="1000" /></el-form-item>
+          <el-form-item :label="uiText('备注', 'Notes')"><el-input v-model="item.remark" maxlength="1000" /></el-form-item>
           <el-checkbox v-model="item.optional">可选原料</el-checkbox>
           <el-button type="danger" link :disabled="form.ingredients.length < 2" @click="form.ingredients.splice(index, 1)">移除原料</el-button>
         </fieldset>
         <el-button :disabled="form.ingredients.length >= 100" @click="form.ingredients.push(ingredient())">添加原料</el-button>
         <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" />
         <div class="actions">
-          <el-button @click="form = undefined">取消</el-button>
+          <el-button @click="form = undefined">{{ uiText('取消', 'Cancel') }}</el-button>
           <el-button type="primary" native-type="submit" :loading="saving">保存菜谱</el-button>
         </div>
       </el-form>
