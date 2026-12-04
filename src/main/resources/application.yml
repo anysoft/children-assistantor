@@ -61,6 +61,7 @@ children-assistantor:
     task-cron: ${DAILY_TASK_CRON:0 5 * * * *}
     reminder-cron: ${DAILY_REMINDER_CRON:0 * * * * *}
   feishu:
+    settings-key: ${FEISHU_SETTINGS_KEY:${children-assistantor.auth.jwt-secret}}
     enabled: ${FEISHU_ENABLED:false}
     app-id: ${FEISHU_APP_ID:}
     app-secret: ${FEISHU_APP_SECRET:}

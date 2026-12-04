@@ -47,7 +47,9 @@ class ChildAlertRoutes {
         return ciphertext == null ? null : cipher.decrypt(ciphertext);
     }
 
-    void save(long childId, Change change) {
+    @org.springframework.transaction.annotation.Transactional
+    public void save(long childId, Change change) {
+        db.queryForObject("SELECT id FROM child WHERE id=? FOR UPDATE", Long.class, childId);
         Route old = find(childId).orElse(null);
         boolean samePlatform = old != null && old.view.platform == change.platform;
         String hook = samePlatform ? old.encryptedHook : null;
