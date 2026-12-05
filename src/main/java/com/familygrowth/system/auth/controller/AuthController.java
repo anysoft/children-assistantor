@@ -6,6 +6,11 @@ import com.familygrowth.common.api.ApiResponse;import com.familygrowth.integrati
  @Operation(summary="刷新令牌")@PostMapping("/refresh")public ApiResponse<TokenResponse> refresh(@Valid @RequestBody RefreshRequest r,HttpServletRequest request){return ApiResponse.success(service.refresh(r.refreshToken(),request));}
  @Operation(summary="注销 Refresh Token")@PostMapping("/logout")public ApiResponse<Void> logout(@Valid @RequestBody RefreshRequest r){service.logout(r.refreshToken());return ApiResponse.success();}
  @Operation(summary="当前账号")@GetMapping("/me")public ApiResponse<UserView> me(){return ApiResponse.success(service.me());}
+ @PutMapping("/me/contacts")
+ public ApiResponse<UserView> updateContacts(@Valid @RequestBody ContactRequest request) {
+     return ApiResponse.success(service.updateContacts(request));
+ }
+
  @Operation(summary="修改当前账号密码")
  @PutMapping("/me/password")
  public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {

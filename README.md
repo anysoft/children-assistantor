@@ -213,3 +213,13 @@ export FEISHU_ALERT_IMAGE_KEY=img_xxx  # 可选，卡片配图需先上传取得
 后端订阅 [ShuYZ 大陆放假日历](https://github.com/lanceliao/china-holiday-calender) 的 `holidayCal-HO.ics`。启动时加载内置快照或上次成功同步的缓存，一分钟后检查更新，此后每 24 小时同步一次。缓存保存在后端持久化目录 `private-health/calendar`，下载或解析失败时继续沿用已有数据。
 
 放假日期会跳过学校课程及关联的接送提醒。兴趣课、培训课和独立接送计划照常执行。周课表模板保留原有安排，调休补班日不自动补排学校课程。
+
+### SamWAF 同域 HTTPS
+
+SamWAF 和局域网 HTTP 客户端可以共用宿主机的 3000 端口。SamWAF 在 TLS 终止后回源到 Web，保留外部 Host（含非默认端口），并用实际客户端协议覆盖 X-Forwarded-Proto。若 SamWAF 在同一 Docker 网络，回源地址可用 `http://web:80`。
+
+在服务器 `.env` 设置 `SAMWAF_TRUSTED_PROXY` 为 Web Nginx 看到的 SamWAF 来源 IP（IPv4 用 /32，IPv6 用 /128）。通过 SamWAF 访问一次，再用 `docker compose logs --tail=30 web` 查看对应访问日志行开头的来源地址。通过局域网直连再检查一次，两条路径应有可区分的来源。若 NAT 让两者使用同一个地址，沿用仅供 HTTPS 回源的 `127.0.0.1:3001`，或将 SamWAF 与 Web 放入同一 Docker 网络并指定稳定的代理地址。
+
+可信来源发送单一 https 值时，Nginx 向 Spring 传递 HTTPS；其余 3000 端口请求使用实际连接协议。前端和 API 同域时 `APP_CORS_ALLOWED_ORIGINS` 可留空。
+
+如需核对后端收到的域名与协议，在 `.env` 设置 `BACKEND_ACCESS_LOG_ENABLED=true` 后重建 backend。运行 `docker compose exec backend sh -c 'tail /tmp/access-logs/*'` 查看 Tomcat 访问日志。日志位于容器内，记录 Host、转发协议、方法、路径和状态码，容器重建后清除。

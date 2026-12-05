@@ -16,6 +16,25 @@ import java.nio.charset.StandardCharsets;import java.security.MessageDigest;impo
  @Transactional public void logout(String refreshToken){AuthRefreshToken stored=tokenMapper.selectOne(new LambdaQueryWrapper<AuthRefreshToken>().eq(AuthRefreshToken::getTokenHash,hash(refreshToken)).last("LIMIT 1"));if(stored!=null&&stored.getRevokedAt()==null){stored.setRevokedAt(LocalDateTime.now());tokenMapper.updateById(stored);}}
  public UserView me(){return users.view(SecurityUtils.currentUser().id());}
  @Transactional
+ public UserView updateContacts(ContactRequest request) {
+     long userId = SecurityUtils.currentUser().id();
+     String phone = blankToNull(request.phone());
+     if (phone != null && userMapper.exists(new LambdaQueryWrapper<SysUser>()
+             .eq(SysUser::getUsername, phone).ne(SysUser::getId, userId))) {
+         throw new DataConflictException("手机号或邮箱已被使用");
+     }
+     try {
+         userMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SysUser>()
+                 .eq(SysUser::getId, userId)
+                 .set(SysUser::getPhone, phone)
+                 .set(SysUser::getEmail, blankToNull(request.email())));
+     } catch (DuplicateKeyException conflict) {
+         throw new DataConflictException("手机号或邮箱已被使用");
+     }
+     audit.recordAs(userId, "UPDATE_CONTACTS", "SYS_USER", userId, null, null);
+     return users.view(userId);
+ }
+ @Transactional
  public void changePassword(ChangePasswordRequest request) {
      long userId = SecurityUtils.currentUser().id();
      SysUser user = users.get(userId);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import{ref}from'vue';import{authApi}from'@/api';import{useAuthStore}from'@/stores/auth';import type{FeishuBindCode}from'@/types';import{ElMessage}from'element-plus';
+import { isAxiosError } from 'axios'
 import ChildCommandBotCard from '@/components/ChildCommandBotCard.vue'
 import ChildAlertRouteCard from '@/components/ChildAlertRouteCard.vue'
 import { useChildrenStore } from '@/stores/children'
@@ -15,6 +16,29 @@ import ApiKeyManager from '@/components/ApiKeyManager.vue';
 import ChangePasswordCard from '@/components/ChangePasswordCard.vue'
 import { t } from '@/utils/language'
 const auth=useAuthStore(),binding=ref<FeishuBindCode|null>(null),loading=ref(false);
+const editingContacts = ref(false), savingContacts = ref(false)
+const phone = ref(''), email = ref('')
+function editContacts() {
+  phone.value = auth.user?.phone ?? ''
+  email.value = auth.user?.email ?? ''
+  editingContacts.value = true
+}
+async function saveContacts() {
+  if (savingContacts.value) return
+  if (phone.value && !/^[+]?[0-9][0-9 -]{4,29}[0-9]$/.test(phone.value.trim())) {
+    ElMessage.warning(t('请输入有效的手机号，可包含国际区号', 'Enter a valid phone number, optionally with a country code'))
+    return
+  }
+  savingContacts.value = true
+  try {
+    await auth.updateContacts(phone.value.trim(), email.value.trim())
+    editingContacts.value = false
+    ElMessage.success(t('联系方式已保存', 'Contact details saved'))
+  } catch (error) {
+    const conflict = isAxiosError(error) && error.response?.status === 409
+    ElMessage.error(conflict ? t('手机号或邮箱已被使用', 'Phone number or email already in use') : t('保存失败，请检查联系方式后重试', 'Could not save. Check your contact details and retry.'))
+  } finally { savingContacts.value = false }
+}
 async function generate(){loading.value=true;try{binding.value=await authApi.feishuBindCode()}finally{loading.value=false}}
 async function copy(){if(binding.value){await navigator.clipboard.writeText(binding.value.instruction);ElMessage.success('绑定命令已复制')}}
 </script>
@@ -26,7 +50,14 @@ async function copy(){if(binding.value){await navigator.clipboard.writeText(bind
         <div class="soft-card form-card">
           <h3>{{ t('账号信息', 'Account details') }}</h3>
           <p><b>{{ auth.user?.nickname }}</b> · {{ auth.user?.username }}</p>
-          <p class="muted">{{ t('手机号', 'Phone') }} {{ auth.user?.phone || t('未设置', 'Not set') }} · Email {{ auth.user?.email || t('未设置', 'Not set') }}</p>
+          <p v-if="!editingContacts" class="muted">{{ t('手机号', 'Phone') }} {{ auth.user?.phone || t('未设置', 'Not set') }} · {{ t('邮箱', 'Email') }} {{ auth.user?.email || t('未设置', 'Not set') }}</p>
+          <el-button v-if="!editingContacts" @click="editContacts">{{ t('编辑联系方式', 'Edit contact details') }}</el-button>
+          <el-form v-else label-position="top" :disabled="savingContacts" @submit.prevent="saveContacts">
+            <el-form-item :label="t('手机号', 'Phone number')"><el-input v-model.trim="phone" type="tel" autocomplete="tel" maxlength="32" clearable /></el-form-item>
+            <el-form-item :label="t('邮箱', 'Email')"><el-input v-model.trim="email" type="email" autocomplete="email" maxlength="128" clearable /></el-form-item>
+            <el-button @click="editingContacts=false">{{ t('取消', 'Cancel') }}</el-button>
+            <el-button native-type="submit" type="primary" :loading="savingContacts">{{ t('保存联系方式', 'Save contact details') }}</el-button>
+          </el-form>
         </div>
         <ChangePasswordCard />
       </el-tab-pane>
