@@ -60,22 +60,30 @@ V020、记录 CRUD、独立指标汇总/趋势、WHO 参考、家庭目标与 Da
 
 ## 环境与启动
 
-需要 JDK 21、Maven 3.6.3+、Node.js 24+、MySQL 8.0+。推荐直接启动本地环境：
+默认让浏览器使用一个地址访问页面和 `/api/`。局域网 IP、域名或非默认端口均可；同域部署可留空 `APP_CORS_ALLOWED_ORIGINS` 和 `VITE_API_BASE_URL`。
+
+**Docker Compose**：复制 `.env.example` 为 `.env`，填写数据库密码和 JWT 密钥，再启动：
 
 ```bash
-export JWT_SECRET="$(openssl rand -base64 48)"
-docker compose up --build
+docker compose up -d
 ```
 
-手动启动：
+**主机部署**：准备 Java 21、Maven、Node.js 24+ 和 MySQL 8，初始化新库后构建后端和静态页面：
 
 ```bash
-cd sqls
-mysql -uroot -p family_growth < full_schema.sql
-cd ..
-export DB_HOST=localhost DB_NAME=family_growth DB_USERNAME=family_growth DB_PASSWORD=family_growth
-mvn spring-boot:run
+mysql -u root -p family_growth < sqls/full_schema.sql  # 仅用于新建空库
+mvn -DskipTests package
+(cd web && npm ci && npm run build)
 ```
+
+将 `web/dist/` 发布到站点根目录，前端路由回退到 `index.html`。同机网关部署示例（在服务环境设置 `DB_HOST`、`DB_NAME`、`DB_USERNAME`、`DB_PASSWORD` 和 `JWT_SECRET`）：
+
+```bash
+SERVER_ADDRESS=127.0.0.1 SERVER_FORWARD_HEADERS_STRATEGY=framework \
+  java -jar target/children-assistantor-*.jar --spring.profiles.active=prod
+```
+
+在已有 HTTP/HTTPS 网关上将 `/api/` 原路径转发到 `http://127.0.0.1:8080`。若网关与后端分机部署，将地址改成对应内网地址，限制后端仅接受可信网关访问。Nginx 配置示例见下文「入口与跨域配置」。
 
 Web 开发模式：
 
@@ -214,12 +222,37 @@ export FEISHU_ALERT_IMAGE_KEY=img_xxx  # 可选，卡片配图需先上传取得
 
 放假日期会跳过学校课程及关联的接送提醒。兴趣课、培训课和独立接送计划照常执行。周课表模板保留原有安排，调休补班日不自动补排学校课程。
 
-### SamWAF 同域 HTTPS
+### 入口与跨域配置
 
-SamWAF 和局域网 HTTP 客户端可以共用宿主机的 3000 端口。SamWAF 在 TLS 终止后回源到 Web，保留外部 Host（含非默认端口），并用实际客户端协议覆盖 X-Forwarded-Proto。若 SamWAF 在同一 Docker 网络，回源地址可用 `http://web:80`。
+| 部署方式 | 配置 |
+|---|---|
+| Compose 同域 HTTP | 使用默认值，入口为 3000。 |
+| 已有网关直接提供页面并终止 HTTPS | 网关保留外部 Host（含端口），覆盖协议头，再将 `/api/` 转发给后端。Spring Boot 使用 `SERVER_FORWARD_HEADERS_STRATEGY=framework`，Compose 已配置。 |
+| 上层代理终止 HTTPS，再进入项目 Web 的 3000 | 配置一次 `TRUSTED_PROXY`（Web 看到的直接代理地址，如 IPv4 /32）；上层代理保留 Host 并覆盖 X-Forwarded-Proto。局域网 HTTP 仍可直连。旧变量 `SAMWAF_TRUSTED_PROXY` 继续有效，新变量优先。 |
+| Web 镜像与后端分开部署 | 设置 Web 运行环境的 `API_UPSTREAM` 为 Web 可达的后端地址，例如 `http://10.0.0.8:8080`，仅含协议、主机和可选端口。 |
+| 浏览器直接访问另一来源的 API | 构建前端时设置 `VITE_API_BASE_URL` 为 API 地址，在后端设置 `APP_CORS_ALLOWED_ORIGINS` 为允许的完整前端来源（多个用逗号分隔）。 |
 
-在服务器 `.env` 设置 `SAMWAF_TRUSTED_PROXY` 为 Web Nginx 看到的 SamWAF 来源 IP（IPv4 用 /32，IPv6 用 /128）。通过 SamWAF 访问一次，再用 `docker compose logs --tail=30 web` 查看对应访问日志行开头的来源地址。通过局域网直连再检查一次，两条路径应有可区分的来源。若 NAT 让两者使用同一个地址，沿用仅供 HTTPS 回源的 `127.0.0.1:3001`，或将 SamWAF 与 Web 放入同一 Docker 网络并指定稳定的代理地址。
+主机 Nginx **直接接收浏览器 HTTP 或终止 TLS** 时，在现有站点的 `server` 块中加入以下配置。将 root 改为实际静态文件目录：
 
-可信来源发送单一 https 值时，Nginx 向 Spring 传递 HTTPS；其余 3000 端口请求使用实际连接协议。前端和 API 同域时 `APP_CORS_ALLOWED_ORIGINS` 可留空。
+```nginx
+root /srv/children-assistantor/web/dist;
+location / {
+    try_files $uri $uri/ /index.html;
+}
+location /api/ {
+    client_max_body_size 11m;
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    proxy_set_header X-Forwarded-Ssl "";
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
 
-如需核对后端收到的域名与协议，在 `.env` 设置 `BACKEND_ACCESS_LOG_ENABLED=true` 后重建 backend。运行 `docker compose exec backend sh -c 'tail /tmp/access-logs/*'` 查看 Tomcat 访问日志。日志位于容器内，记录 Host、转发协议、方法、路径和状态码，容器重建后清除。
+若代理回源与局域网直连在 Web 看来使用同一来源 IP，无法用 IP 区分两者。Compose 保留 `127.0.0.1:3001` 供同机 HTTPS 代理专用回源。
+
+**可选排查**：Compose 可设置 `BACKEND_ACCESS_LOG_ENABLED=true` 后重建 backend，再执行 `bash verify-samwaf.sh` 检查域名、协议和登录预检。主机部署可传入同格式的 Nginx 和 Tomcat 访问日志文件：`bash verify-samwaf.sh --logs /path/to/web-access.log /path/to/backend-access.log`。Tomcat access log pattern 为 `%t host=%{Host}i proto=%{X-Forwarded-Proto}i %m %U %s`。日志和诊断脚本均为按需启用。

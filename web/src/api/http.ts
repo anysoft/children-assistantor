@@ -1,5 +1,7 @@
 import axios,{AxiosError,InternalAxiosRequestConfig}from'axios';import type{AxiosRequestConfig}from'axios';import type{ApiResponse,TokenResponse}from'@/types';
-const client=axios.create({baseURL:import.meta.env.VITE_API_BASE_URL||'',timeout:15000});let refreshing:Promise<string>|null=null;
+const baseURL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+export function apiOrigin() { return baseURL || window.location.origin }
+const client=axios.create({baseURL,timeout:15000});let refreshing:Promise<string>|null=null;
 client.interceptors.request.use((config:InternalAxiosRequestConfig)=>{const token=localStorage.getItem('accessToken');if(token)config.headers.Authorization=`Bearer ${token}`;return config});
 client.interceptors.response.use(r=>r,async(error:AxiosError)=>{const original=error.config as(InternalAxiosRequestConfig&{_retried?:boolean})|undefined;if(error.response?.status!==401||!original||original._retried||original.url?.includes('/auth/refresh'))return Promise.reject(error);original._retried=true;const refreshToken=localStorage.getItem('refreshToken');if(!refreshToken){clear();return Promise.reject(error)}refreshing??=axios.post<ApiResponse<TokenResponse>>(`${client.defaults.baseURL}/api/v1/auth/refresh`,{refreshToken}).then(r=>{localStorage.setItem('accessToken',r.data.data.accessToken);localStorage.setItem('refreshToken',r.data.data.refreshToken);return r.data.data.accessToken}).finally(()=>refreshing=null);try{original.headers.Authorization=`Bearer ${await refreshing}`;return client(original)}catch(e){clear();return Promise.reject(e)}});
 function clear(){localStorage.removeItem('accessToken');localStorage.removeItem('refreshToken');localStorage.removeItem('user');if(location.pathname!='/login')location.assign('/login')}

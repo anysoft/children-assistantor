@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { api } from '@/api/http'
+import { api, apiOrigin } from '@/api/http'
 import { t } from '@/utils/language'
 
 const emit = defineEmits<{ saved: [] }>()
 const props = defineProps<{childId: EntityId; owner: boolean; name: string}>()
 type Settings = {enabled: boolean; platform: 'FEISHU'|'LARK'; appId: string; chats: string[]}
 const url = `/api/v1/children/${props.childId}/command-bot`
-const callback = `${window.location.origin}/api/v1/integrations/command-bots/${props.childId}/events`
+const callback = `${apiOrigin()}/api/v1/integrations/command-bots/${props.childId}/events`
 const form = ref<Settings>({enabled: false, platform: 'FEISHU', appId: '', chats: []})
 const saved = ref<Settings|null>(null)
 const chats = ref('')

@@ -91,7 +91,8 @@ services:
   web:
     image: docker.io/anysofts/children-assistantor-web:${IMAGE_TAG:-latest}
     environment:
-      SAMWAF_TRUSTED_PROXY: ${SAMWAF_TRUSTED_PROXY:-127.0.0.1/32}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-${SAMWAF_TRUSTED_PROXY:-127.0.0.1/32}}
+      API_UPSTREAM: ${API_UPSTREAM:-http://backend:8080}
     ports:
       - "3000:80"
       - "127.0.0.1:3001:81"

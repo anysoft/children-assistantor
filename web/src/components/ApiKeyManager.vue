@@ -4,6 +4,7 @@ import { enumLabel } from "@/utils/labels"
 import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {isAxiosError} from 'axios'
 import {ElMessage, ElMessageBox} from 'element-plus'
+import { apiOrigin } from '@/api/http'
 import {childApi} from '@/api'
 import {apiKeysApi} from '@/api/apiKeys'
 import type {ApiKeyScope, ApiKeyScopeOption, ApiKeyView, CreateApiKeyRequest} from '@/api/apiKeys'
@@ -55,8 +56,7 @@ function changeRange() {
   if (form.accountWide) form.childIds = []
   else form.scopes = form.scopes.filter(code => eligible.value.some(s => s.code === code))
 }
-const apiOrigin = (import.meta.env.VITE_API_BASE_URL || location.origin).replace(/\/$/, '')
-const example = `curl -H 'X-API-Key: <你的 API Key>' '${apiOrigin}/api/v1/agent/me'`
+const example = `curl -H 'X-API-Key: <你的 API Key>' '${apiOrigin()}/api/v1/agent/me'`
 
 function message(e: unknown, fallback: string) {
   return isAxiosError(e) && typeof e.response?.data?.message === 'string' ? e.response.data.message : fallback
