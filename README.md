@@ -1,6 +1,10 @@
 
 # children-assistantor
 
+## v0.1.9
+
+新增基于菜谱的膳食计划生成、餐次组合模板、学校菜单导入与 Agent 周计划能力，完善飞书儿童告警路由和账号设置。已有数据库部署前需执行 `sqls/upgrade/V044__meal_composition_template.sql`；新空库使用完整建表脚本。
+
 以儿童为中心的健康成长与家庭管理平台。仓库包含 Spring Boot API、Vue Web 家庭端/管理端、MySQL migrations，以及可收发群消息和图文告警的飞书机器人。
 
 ## API Key 与 Agent 接入

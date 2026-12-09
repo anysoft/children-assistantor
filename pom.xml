@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.familygrowth</groupId>
     <artifactId>children-assistantor</artifactId>
-    <version>0.1.8</version>
+    <version>0.1.9</version>
     <name>children-assistantor</name>
     <description>儿童健康成长与家庭管理平台</description>
     <properties>
