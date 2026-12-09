@@ -37,3 +37,18 @@ python3 scripts/care.py call 'PATCH /api/v1/agent/children/{childId}/daily-recor
 ```
 
 401 表示密钥失效，请用户检查或重新配置。403 或当前清单中缺少所需操作时，说明需要的权限或儿童范围，由用户在「账号设置 → API 授权」调整。写入遇到超时或连接中断时，先用已授权查询核对结果；结果无法确认时，向用户说明，避免重复创建记录、发送通知或执行删除。
+
+## 按周排餐
+
+Python 3.9+ 可运行 `scripts/weekly_meals.py`。从儿童档案读取时区，使用 `--timezone` 传入 IANA 名称。先通过 discover 检查周菜单、生成及学校导入授权。将学校公布的内容逐项抄成日期、餐次、菜名，保留原文；缺少份量时省略数量。对齐真实日期，勿从放假单元格创建菜品。
+
+每周日 20:00 调用 generate-weekly-breakfast；没有指定日期时使用下一周。周一取得菜单后调用 import-school-lunch --menu 文件 --plan-dinners。没有文件返回 WAITING_FOR_SCHOOL_MENU。导入返回风险、未匹配或跳过时向家长展示 REVIEW_REQUIRED。经家长明确选择，可用 generate-weekly-dinner --allow-missing-lunch。周中替换学校餐单使用新 --revision，指定 --changed-date 仅重新生成当天晚餐。所有写操作支持 --dry-run。
+
+示例（在本技能目录执行）：
+```bash
+python3 scripts/weekly_meals.py generate-weekly-breakfast --child "$CHILD_ID" --timezone "$CHILD_TZ" --dry-run
+python3 scripts/weekly_meals.py import-school-lunch --child "$CHILD_ID" --timezone "$CHILD_TZ" --menu school.json --plan-dinners
+python3 scripts/weekly_meals.py regenerate-meal --child "$CHILD_ID" --timezone "$CHILD_TZ" --date 2026-12-16 --meal DINNER --revision wed-v2
+python3 scripts/weekly_meals.py get-weekly-meal-plan --child "$CHILD_ID" --timezone "$CHILD_TZ"
+```
+生成后读取 success、warnings、hardConstraintViolations 及 preview。success 为 false 表示组合未写入。保留已锁定餐次时会返回 EXISTING_MEAL_PRESERVED。不要把计划当作实际进食。

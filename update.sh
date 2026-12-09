@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 export LC_ALL=C
 
 baseline=V041
-for filename in V042__family_food.sql V043__agent_business_grants.sql
+for filename in V042__family_food.sql V043__agent_business_grants.sql V044__meal_composition_template.sql
 do
   if [ ! -s "sqls/upgrade/$filename" ]; then
     echo "Missing migration: $filename" >&2

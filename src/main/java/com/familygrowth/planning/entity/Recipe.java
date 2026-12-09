@@ -1,6 +1,7 @@
 package com.familygrowth.planning.entity;
 import com.baomidou.mybatisplus.annotation.*;import com.familygrowth.common.entity.BaseEntity;import com.familygrowth.nutrition.enums.*;import com.familygrowth.planning.enums.*;import com.familygrowth.nutrition.enums.MealType;import lombok.*;import java.math.BigDecimal;import java.time.*;
 @Data @EqualsAndHashCode(callSuper=true) @TableName("recipe") public class Recipe extends BaseEntity {
+ private Boolean ingredientsComplete;
  private Boolean breakfast;
  private Boolean mainMeal;
  private Boolean school;

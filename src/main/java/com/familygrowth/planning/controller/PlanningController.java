@@ -7,6 +7,7 @@ import com.familygrowth.member.enums.ChildAction;
 import com.familygrowth.member.service.ChildPermissionService;
 import com.familygrowth.nutrition.entity.FoodItem;
 import com.familygrowth.planning.dto.PlanningRequests.*;
+import com.familygrowth.planning.dto.PlanningRequests.Recipe;
 import com.familygrowth.planning.entity.*;
 import com.familygrowth.planning.service.*;
 import jakarta.validation.Valid;
@@ -19,6 +20,42 @@ import java.util.List;
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class PlanningController {
+    private final RecipeClassificationService classification;
+    @PostMapping("/recipes/batch-import")
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse<List<RecipeService.View>> importRecipes(@Valid @RequestBody RecipeBatch batch) {
+        var result=new java.util.ArrayList<RecipeService.View>();
+        for(var request:batch.recipes()) {
+            var matches=recipes.list().stream().filter(r->r.getNameCn().equals(request.nameCn()) ||
+                    java.util.Objects.equals(r.getRecipeCode(),request.recipeCode())).toList();
+            if(matches.size()>1) throw new com.familygrowth.common.exception.BusinessException("存在多个匹配菜谱："+request.nameCn());
+            result.add(matches.isEmpty()?recipes.save(null,request,false):recipes.get(matches.getFirst().getId()));
+        }
+        return ApiResponse.success(result);
+    }
+    public record RecipeBatch(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=100)
+            List<@jakarta.validation.constraints.NotNull @Valid Recipe> recipes) {}
+    @GetMapping("/children/{childId}/recipes/catalog")
+    public ApiResponse<List<RecipeClassificationService.CatalogEntry>> catalog(@PathVariable long childId){
+        permissions.require(childId,ChildAction.VIEW_MEAL_PLAN);
+        return ApiResponse.success(classification.catalog(childId));
+    }
+    @GetMapping("/recipes/{id}/classification")
+    public ApiResponse<RecipeClassificationService.Classification> classification(@PathVariable long id){
+        return ApiResponse.success(classification.get(id));
+    }
+    @PutMapping("/recipes/{id}/classification")
+    public ApiResponse<RecipeClassificationService.Classification> classification(@PathVariable long id,
+            @Valid @RequestBody RecipeClassificationService.Classification body){return ApiResponse.success(classification.save(id,body));}
+    private final PlanningSettingsService settings;
+    @GetMapping("/children/{childId}/meal-plans/settings")
+    public ApiResponse<PlanningSettingsService.Settings> settings(@PathVariable long childId){return ApiResponse.success(settings.get(childId));}
+    @PutMapping("/children/{childId}/meal-plans/settings")
+    public ApiResponse<PlanningSettingsService.Settings> settings(@PathVariable long childId,@Valid @RequestBody PlanningSettingsService.Settings body){
+        return ApiResponse.success(settings.save(childId,body));
+    }
+    private final SchoolMenuImportService schoolMenus;
+    private final PlanningOperationService operations;
     private final AllergyService allergy;
     private final AllergenSafetyService safety;
     private final RecipeService recipes;
@@ -47,7 +84,31 @@ public class PlanningController {
 
     @PostMapping("/children/{childId}/meal-plans") public ApiResponse<MealPlanService.View> createPlan(@PathVariable long childId, @Valid @RequestBody Plan request) { return ApiResponse.success(plans.create(childId, request)); }
     @GetMapping("/children/{childId}/meal-plans") public ApiResponse<List<ChildMealPlan>> planList(@PathVariable long childId) { return ApiResponse.success(plans.list(childId)); }
-    @PostMapping("/children/{childId}/meal-plans/generate") public ApiResponse<MealPlanService.GenerationResult> generate(@PathVariable long childId, @Valid @RequestBody Generate request) { return ApiResponse.success(plans.generate(childId, request)); }
+    @GetMapping("/children/{childId}/meal-plans/week")
+    public ApiResponse<List<MealPlanService.View>> week(@PathVariable long childId,@RequestParam java.time.LocalDate startDate) {
+        return ApiResponse.success(plans.list(childId).stream().filter(plan ->
+                plan.getPlanStatus()!=com.familygrowth.planning.enums.PlanStatus.CANCELLED &&
+                !plan.getStartDate().isAfter(startDate.plusDays(6)) && !plan.getEndDate().isBefore(startDate))
+                .map(p->plans.get(p.getId())).toList());
+    }
+    @PostMapping("/children/{childId}/meal-plans/generate")
+    public ApiResponse<MealPlanService.GenerationResult> generate(@PathVariable long childId,@Valid @RequestBody Generate request,
+            @RequestHeader(value="Idempotency-Key",required=false) String key) {
+        return ApiResponse.success(operations.execute(childId,"generate",key,request,Boolean.TRUE.equals(request.dryRun()),
+                MealPlanService.GenerationResult.class,()->plans.generate(childId,request)));
+    }
+
+    @PostMapping("/children/{childId}/meal-plans/import-school-menu")
+    public ApiResponse<SchoolMenuImportService.Result> importSchool(@PathVariable long childId,
+            @Valid @RequestBody SchoolMenuImportService.Request request,@RequestHeader(value="Idempotency-Key",required=false) String key) {
+        return ApiResponse.success(operations.execute(childId,"school",key,request,Boolean.TRUE.equals(request.dryRun()),
+                SchoolMenuImportService.Result.class,()->schoolMenus.run(childId,request)));
+    }
+
+    @PostMapping("/meal-plan-meals/{id}/lock")
+    public ApiResponse<ChildMealPlanMeal> lockMeal(@PathVariable long id) {return ApiResponse.success(plans.lockMeal(id,true));}
+    @PostMapping("/meal-plan-meals/{id}/unlock")
+    public ApiResponse<ChildMealPlanMeal> unlockMeal(@PathVariable long id) {return ApiResponse.success(plans.lockMeal(id,false));}
     @GetMapping("/meal-plans/{id}") public ApiResponse<MealPlanService.View> plan(@PathVariable long id) { return ApiResponse.success(plans.get(id)); }
     @DeleteMapping("/meal-plans/{id}") public ApiResponse<Void> deletePlan(@PathVariable long id) { plans.delete(id); return ApiResponse.success(); }
     @PostMapping("/meal-plans/{id}/confirm") public ApiResponse<MealPlanService.View> confirm(@PathVariable long id) { return ApiResponse.success(plans.confirm(id)); }

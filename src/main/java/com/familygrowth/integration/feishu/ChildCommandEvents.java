@@ -85,7 +85,7 @@ class ChildCommandEvents {
                         UPDATE child_command_member SET open_id=?,code_hash=NULL,expires_at=NULL
                         WHERE child_id=? AND code_hash=? AND expires_at>UTC_TIMESTAMP()
                         """,openId,child,SecureTokenUtils.sha256(parts[2]));
-                return updated==1?"当前儿童的命令机器人已绑定。":"绑定码无效或已过期。";
+                return updated==1?"当前儿童的命令机器人已绑定。":"此码无法绑定当前儿童。请在账号设置中点击「生成此儿童的机器人绑定码」，并在 10 分钟内用新码绑定。";
             } catch(DuplicateKeyException conflict) { return "该机器人身份已绑定其他账号。"; }
         }
         var ids=db.queryForList("SELECT user_id FROM child_command_member WHERE child_id=? AND open_id=?",Long.class,child,openId);

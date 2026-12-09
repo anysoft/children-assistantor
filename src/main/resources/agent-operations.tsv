@@ -391,3 +391,14 @@
 通知	POST	/notifications/{id}/acknowledge	通知 · 确认	WRITE	-	-
 通知	POST	/notifications/{id}/read	通知 · 标为已读	WRITE	-	-
 预防保健	GET	/children/{childId}/preventive-care/summary	查看预防保健 · 概览	READ	childId	-
+过敏与膳食计划	POST	/children/{childId}/meal-plans/import-school-menu	导入学校菜单	WRITE	childId	-
+过敏与膳食计划	POST	/meal-plan-meals/{id}/lock	锁定餐次	WRITE	-	-
+过敏与膳食计划	POST	/meal-plan-meals/{id}/unlock	解锁餐次	WRITE	-	-
+过敏与膳食计划	GET	/children/{childId}/meal-plans/week	查看一周菜单	READ	childId	-
+过敏与膳食计划	GET	/children/{childId}/meal-plans/settings	排餐设置	READ	childId	-
+过敏与膳食计划	PUT	/children/{childId}/meal-plans/settings	排餐设置	WRITE	childId	-
+过敏与膳食计划	GET	/recipes/{id}/classification	菜谱分类和别名	READ	-	-
+过敏与膳食计划	PUT	/recipes/{id}/classification	菜谱分类和别名	WRITE	-	-
+过敏与膳食计划	POST	/recipes/batch-import	批量导入菜谱	WRITE	-	-
+课程与课表	POST	/children/{childId}/courses/{sourceId}/merge/{targetId}	合并课程并保留课表引用	WRITE	childId	-
+过敏与膳食计划	GET	/children/{childId}/recipes/catalog	查看分类菜谱目录	READ	childId	-

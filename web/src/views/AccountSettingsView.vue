@@ -39,6 +39,17 @@ async function saveContacts() {
     ElMessage.error(conflict ? t('手机号或邮箱已被使用', 'Phone number or email already in use') : t('保存失败，请检查联系方式后重试', 'Could not save. Check your contact details and retry.'))
   } finally { savingContacts.value = false }
 }
+const defaultBotStatus = ref<'loading' | 'configured' | 'unconfigured' | 'error'>('loading')
+async function loadDefaultBotStatus() {
+  defaultBotStatus.value = 'loading'
+  binding.value = null
+  try {
+    defaultBotStatus.value = await authApi.feishuBindStatus() ? 'configured' : 'unconfigured'
+  } catch {
+    defaultBotStatus.value = 'error'
+  }
+}
+watch(activeTab, tab => { if (tab === 'bots') void loadDefaultBotStatus() })
 async function generate(){loading.value=true;try{binding.value=await authApi.feishuBindCode()}finally{loading.value=false}}
 async function copy(){if(binding.value){await navigator.clipboard.writeText(binding.value.instruction);ElMessage.success('绑定命令已复制')}}
 </script>
@@ -63,18 +74,24 @@ async function copy(){if(binding.value){await navigator.clipboard.writeText(bind
       </el-tab-pane>
 
       <el-tab-pane name="bots" :label="t('飞书机器人', 'Feishu bots')" lazy>
-        <div class="soft-card form-card">
-          <h3>{{ t('部署默认机器人', 'Deployment default bot') }}</h3>
-          <p class="muted">{{ t('请在已授权飞书群中用自己的账号完成绑定。', 'Complete binding with your own account in an authorized Feishu group.') }}</p>
-          <el-button type="primary" :loading="loading" @click="generate">{{ t('生成一次性绑定码', 'Generate one-time binding code') }}</el-button>
-          <el-alert v-if="binding" style="margin-top:18px" type="success" :closable="false" :title="t('绑定码 10 分钟内有效', 'Binding code expires in 10 minutes')">
-            <p><code>{{ binding.instruction }}</code></p>
-            <el-button size="small" @click="copy">{{ t('复制命令', 'Copy command') }}</el-button>
-          </el-alert>
-        </div>
         <ChildCommandBotCard v-if="children.current" :key="children.current.childId + children.current.memberRole"
           :child-id="children.current.childId" :name="children.current.name"
           :owner="children.current.memberRole === 'CHILD_OWNER'" @saved="botRevision++" />
+        <div class="soft-card form-card">
+          <h3>{{ t('部署默认机器人', 'Deployment default bot') }}</h3>
+          <p v-if="defaultBotStatus === 'unconfigured'" class="muted">{{ t('未配置', 'Not configured') }}</p>
+          <el-button v-else-if="defaultBotStatus === 'error'" @click="loadDefaultBotStatus">{{ t('读取状态失败，重试', 'Could not load status. Retry') }}</el-button>
+          <p v-else-if="defaultBotStatus === 'loading'" class="muted">{{ t('加载中…', 'Loading…') }}</p>
+          <template v-else>
+            <p class="muted">{{ t('此入口仅用于服务器配置的默认机器人。绑定当前儿童时，请使用带有儿童姓名的机器人卡片。', 'Use this code only with the server-configured default bot. To bind a child’s bot, use the card showing the child’s name.') }}</p>
+            <el-button type="primary" :loading="loading" @click="generate">{{ t('生成部署默认机器人绑定码', 'Generate default bot binding code') }}</el-button>
+            <el-alert v-if="binding" style="margin-top:18px" type="success" :closable="false" :title="t('绑定码 10 分钟内有效', 'Binding code expires in 10 minutes')">
+              <p><code>{{ binding.instruction }}</code></p>
+              <el-button size="small" @click="copy">{{ t('复制命令', 'Copy command') }}</el-button>
+            </el-alert>
+          </template>
+        </div>
+
       </el-tab-pane>
 
       <el-tab-pane v-if="children.current?.memberRole === 'CHILD_OWNER'" name="alerts" :label="t('告警投递', 'Alert delivery')" lazy>

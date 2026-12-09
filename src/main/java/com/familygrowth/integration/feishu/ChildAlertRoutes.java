@@ -15,7 +15,7 @@ class ChildAlertRoutes {
     enum Mode { DEFAULT, OFF, WEBHOOK, APP_BOT }
 
     record Change(@NotNull Mode mode, @NotNull BotPlatform platform, @NotNull AlertLevel minimum,
-                  @Size(max=512) String webhook, @Size(max=256) String secret, boolean clearSecret, @Size(max=104) String chatId) {}
+                  @Size(max=512) String webhook, @Size(max=256) String secret, Boolean clearSecret, @Size(max=104) String chatId) {}
     record View(Mode mode, BotPlatform platform, AlertLevel minimum, boolean hasWebhook, boolean signed, String chatId) {}
     record Route(View view, String encryptedHook, String encryptedSecret) {}
 
@@ -48,7 +48,7 @@ class ChildAlertRoutes {
         Route old = find(childId).orElse(null);
         boolean samePlatform = old != null && old.view.platform == change.platform;
         String hook = samePlatform ? old.encryptedHook : null;
-        String secret = samePlatform && !change.clearSecret ? old.encryptedSecret : null;
+        String secret = samePlatform && !Boolean.TRUE.equals(change.clearSecret) ? old.encryptedSecret : null;
         if (change.webhook != null && !change.webhook.isBlank()) {
             String input = change.webhook.strip();
             String prefix = change.platform.hookPrefix();

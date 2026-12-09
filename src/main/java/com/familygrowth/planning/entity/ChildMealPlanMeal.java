@@ -6,5 +6,9 @@ import com.baomidou.mybatisplus.annotation.*;import com.familygrowth.common.enti
  private LocalTime plannedTime;
  private Integer sortOrder;
  private String remark;
+ private String sourceType;
+ private Boolean locked;
+ private LocalDateTime lockedAt;
+ private Long lockedBy;
  private Long actualMealId;
 }

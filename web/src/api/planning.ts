@@ -4,8 +4,9 @@ export interface Allergen{id:EntityId;allergenCode:string;nameCn:string;nameEn?:
 export interface Allergy{id:EntityId;allergenId:EntityId;allergyStatus:string;severityLevel:string;diagnosisSource:string;avoidanceLevel:string;medicalNote?:string}
 export interface Reaction{id:EntityId;eventAt:string;symptomSummary:string;severityLevel:string}
 export interface Plan{id:EntityId;startDate:string;endDate:string;planStatus:string;generationType:string;generationExplanation?:string}
-export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;breakfast?:boolean;mainMeal?:boolean;school?:boolean;home?:boolean;recipeType:string;description?:string;prepMinutes?:number;cookMinutes?:number;difficulty:string;servingCount:number;visibility:string;verified:boolean}
+export interface Recipe{id:EntityId;recipeCode:string;nameCn:string;status?:string;ingredientsComplete?:boolean;breakfast?:boolean;mainMeal?:boolean;school?:boolean;home?:boolean;recipeType:string;description?:string;prepMinutes?:number;cookMinutes?:number;difficulty:string;servingCount:number;visibility:string;verified:boolean}
 export interface RecipeIngredient {
+  ingredientRole?: string
   foodId: EntityId
   amount: number
   unit: 'PIECE' | 'G' | 'ML' | 'SERVING' | 'PREPARED_ML'
@@ -26,7 +27,7 @@ export interface RecipeDetail {
   ingredients: Array<Omit<RecipeIngredient, 'optional'> & { id: EntityId; isOptional: boolean }>
 }
 export interface Mapping{id:EntityId;foodId:EntityId;allergenId:EntityId;relationType:string;dataSource:string;dataQuality:string;remark?:string}
-export interface PlanView{plan:Plan;days:Array<{day:{id:EntityId;planDate:string};meals:Array<{meal:{id:EntityId;mealType:string;plannedTime:string;actualMealId?:EntityId};items:Array<{id:EntityId;foodName?:string;recipeName?:string;plannedGrams?:number;plannedMl?:number;plannedServingAmount:number;locked:boolean}>}>}>}
+export interface PlanView{plan:Plan;days:Array<{day:{id:EntityId;planDate:string};nutrition?:Array<{nutrientId:EntityId;plannedAmount:number;targetAmount?:number;coveragePercent:number}>;meals:Array<{meal:{id:EntityId;mealType:string;plannedTime:string;sourceType?:string;locked?:boolean;actualMealId?:EntityId};items:Array<{id:EntityId;foodName?:string;recipeName?:string;plannedGrams?:number;plannedMl?:number;plannedServingAmount:number;locked:boolean}>}>}>}
 
 export const planningApi={
  allergens:()=>api<Allergen[]>({url:'/api/v1/allergens'}),
@@ -45,7 +46,7 @@ export const planningApi={
  generate:(childId:EntityId,data:object)=>api<{success:boolean;hardConstraintViolations:string[];warnings:string[];plan?:PlanView}>({url:`/api/v1/children/${childId}/meal-plans/generate`,method:'POST',data}),
  plan:(id:EntityId)=>api<PlanView>({url:`/api/v1/meal-plans/${id}`}),
  confirm:(id:EntityId)=>api<PlanView>({url:`/api/v1/meal-plans/${id}/confirm`,method:'POST'}),
- regenerate:(id:EntityId)=>api<{success:boolean;plan:PlanView}>({url:`/api/v1/meal-plans/${id}/regenerate`,method:'POST'}),
+ regenerate:(id:EntityId)=>api<{success:boolean;hardConstraintViolations:string[];plan?:PlanView}>({url:`/api/v1/meal-plans/${id}/regenerate`,method:'POST'}),
  lock:(id:EntityId,value:boolean)=>api<unknown>({url:`/api/v1/meal-plan-items/${id}/${value?'lock':'unlock'}`,method:'POST'}),
  eat:(id:EntityId)=>api<unknown>({url:`/api/v1/meal-plan-meals/${id}/record-as-eaten`,method:'POST'})
 }

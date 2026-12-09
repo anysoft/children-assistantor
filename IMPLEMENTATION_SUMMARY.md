@@ -322,3 +322,24 @@ Sites 技能用于复用现有 Vue 页面结构与响应式验收；没有另建
 - V1 自动生成以安全 Food 候选为主，Recipe 可手工加入并完整计算/检查；系统菜谱自动混排、更细的多目标营养评分、加餐和每周重复次数配置仍属后续优化。
 - 当前中国 DRI 数据仍是已逐项核验的 1–8 岁核心子集；缺失年龄或营养素保持 UNKNOWN。
 - 计划建议和反应记录均不是医学诊断或治疗建议，不会自动确认或解除过敏。
+
+## Phase 6B - Recipe-Based Intelligent Meal Planning V2
+
+旧版自动排餐按食品顺序选取单项。新版按儿童和餐次加载模板，在可访问的启用菜谱中选主食、主菜和配菜，食品可作为补充。逐项原料检查过敏与禁忌后，在有限的候选组合中按主要食材、重复程度、家庭偏好及有数据支持的营养估计排序。相同输入和已有计划状态下，使用稳定的排序规则。缺少必需角色时返回原因，整批生成不会写入残缺计划。
+
+现有菜谱可直接进入候选，前提是餐次和角色匹配。严格策略下还需核实完整配方；菜名或学校菜单文本不能证明过敏安全。已有资料可通过菜谱编辑和分类接口补充。预览返回组合及估算，实际摄入由饮食记录提供。
+
+家庭页面支持维护菜谱分类与原料、预览及生成计划、学校菜单导入和锁定餐次。服务端支持按日期和餐次重排，保留已锁定、手动维护、校方和已食用记录。数据库升级脚本为 V044，已同步完整建库 SQL 和 update.sh。
+
+API 新增儿童菜谱目录、排餐设置、按周查询、学校菜单导入、餐次锁定与解锁、菜谱分类与批量导入。增强菜谱读写与计划生成。生成和导入支持 Idempotency-Key。API Key 从发现接口取得允许的操作和儿童范围，使用 X-API-Key 调用 /api/v1/agent/business。方法、路径、请求示例见 [API 文档](docs/meal-planning-api.md)。例如在已设置 BASE、CHILD_ID、CHILDREN_API_KEY 的终端预览一周早餐：
+
+```bash
+curl -fsS -H "X-API-Key: $CHILDREN_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"startDate":"2026-12-14","days":7,"mealTypes":["BREAKFAST"],"dryRun":true}' \
+  "$BASE/api/v1/agent/business/children/$CHILD_ID/meal-plans/generate"
+```
+
+children-care-agent 已新增每周排餐命令，仓库与本机技能已同步。工作流支持先生成早餐、取得学校菜单后导入午餐，再结合已有午餐生成晚餐；单日变更可指定日期和修订号。外部调度示例见 [技能集成](docs/children-care-agent-integration.md)。
+
+验证使用隔离 MySQL，覆盖新库和 V043 升级。Maven clean test 运行 361 项，全部通过；前端生产构建通过，11 项前端单测全部通过。Web 镜像构建成功。后端标准联网镜像构建受 Maven 仓库解析失败影响，使用本机 Maven 依赖缓存完成离线镜像构建。未使用生产儿童数据验证，未安装生产定时任务。跨不同计划的整周去重、缺失成分或份量的营养估算仍有限制。
+Maven clean package 也已在独立测试库通过，生成 Spring Boot 可执行 JAR。

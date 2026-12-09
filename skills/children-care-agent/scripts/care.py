@@ -106,12 +106,14 @@ class Client:
         self.key = key
         self.http = build_opener(NoRedirect(), ProxyHandler({})) if loopback else build_opener(NoRedirect())
 
-    def request(self, method, path, body=None, content_type=None):
+    def request(self, method, path, body=None, content_type=None, idempotency_key=None):
         headers = {"Accept": "*/*"}
         if path.startswith(AGENT + "/"):
             headers["X-API-Key"] = self.key
         elif path != SPEC or method != "GET":
             raise CareError("只允许访问 Agent 接口及同站 OpenAPI 描述。")
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         if content_type:
             headers["Content-Type"] = content_type
         req = Request(self.base + path, data=body, headers=headers, method=method)
@@ -299,7 +301,7 @@ def call(client, args, info):
     if args.output and os.path.lexists(args.output):
         raise CareError("输出文件已存在，请选择新路径。")
     body, content_type = request_body(args)
-    headers, raw = client.request(method, path, body, content_type)
+    headers, raw = client.request(method, path, body, content_type, args.idempotency_key)
     attached = headers.get_content_disposition() == "attachment"
     is_json = headers.get_content_type() == "application/json"
     if is_json and not attached:
@@ -333,6 +335,7 @@ def main():
     body.add_argument("--json")
     body.add_argument("--json-file", help="UTF-8 JSON 文件，- 表示标准输入")
     body.add_argument("--upload", type=assignment, metavar="FIELD=FILE")
+    run.add_argument("--idempotency-key", help="对支持幂等的操作使用稳定的重试键")
     run.add_argument("--output", type=Path, help="保存原始响应到新文件")
     args = cli.parse_args()
     if args.command == "configure":

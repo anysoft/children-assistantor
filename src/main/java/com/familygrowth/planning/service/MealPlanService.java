@@ -51,6 +51,8 @@ public class MealPlanService {
     private final PlanningMaintenanceMapper maintenance;
     private final ChildFoodPreferenceMapper preferences;
     private final RecipeMapper recipes;
+    private final RecipeCompositionService composition;
+    private final PlanningSettingsService settingsService;
     private final RecipeIngredientMapper recipeIngredients;
     private final RecipeNutritionValueMapper recipeNutrition;
     private final ChildPermissionService permissions;
@@ -64,7 +66,7 @@ public class MealPlanService {
     private final DriEngine dri;
     private final AllergenSafetyService safety;
     private final PortionRecommendationService portions;
-    private final NutritionDeficitAnalyzer deficit;
+
     private final MealService actualMeals;
     private final TimelineService timeline;
     private final AuditService audit;
@@ -72,8 +74,10 @@ public class MealPlanService {
     public record MealView(ChildMealPlanMeal meal, List<ChildMealPlanItem> items) {}
     public record DayView(ChildMealPlanDay day, List<MealView> meals, List<ChildMealPlanNutrition> nutrition) {}
     public record View(ChildMealPlan plan, List<DayView> days) {}
+    public record PlannedDish(Long recipeId,Long foodId,String name,BigDecimal servings,BigDecimal grams,BigDecimal ml) {}
+    public record MealPreview(LocalDate date,MealType mealType,List<PlannedDish> items,Map<Long,Double> estimatedNutrients) {}
     public record GenerationResult(boolean success, Long planId, List<String> hardConstraintViolations,
-                                   List<String> warnings, List<String> explanations, View plan) {}
+                                   List<String> warnings, List<String> explanations, View plan,List<MealPreview> preview) {}
 
     public List<ChildMealPlan> list(long childId) {
         permissions.require(childId, ChildAction.VIEW_MEAL_PLAN);
@@ -87,11 +91,18 @@ public class MealPlanService {
         return view(plan);
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public View create(long childId, Plan request) {
         permissions.require(childId, ChildAction.MANAGE_MEAL_PLAN);
         validDates(childId, request.startDate(), request.endDate());
+        return createRange(childId,request);
+    }
+
+    View createRange(long childId,Plan request) {
         locks.lockChild(childId);
+        if (!plans.selectList(new LambdaQueryWrapper<ChildMealPlan>().eq(ChildMealPlan::getChildId,childId)
+                .ne(ChildMealPlan::getPlanStatus,PlanStatus.CANCELLED).le(ChildMealPlan::getStartDate,request.endDate())
+                .ge(ChildMealPlan::getEndDate,request.startDate())).isEmpty()) throw new BusinessException("日期内已有膳食计划");
         var plan = base(childId, request.planType(), request.startDate(), request.endDate(),
                 GenerationType.MANUAL, PlanStatus.DRAFT);
         plan.setRemark(request.remark());
@@ -103,75 +114,237 @@ public class MealPlanService {
         return view(plan);
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public GenerationResult generate(long childId, Generate request) {
         permissions.require(childId, ChildAction.MANAGE_MEAL_PLAN);
-        var end = request.startDate().plusDays(request.days() - 1L);
-        validDates(childId, request.startDate(), end);
+        LocalDate start = request.startDate();
+        LocalDate end = request.endDate() != null ? request.endDate()
+                : start.plusDays(Objects.requireNonNullElse(request.days(), 7) - 1L);
+        if(request.days()!=null && request.endDate()!=null && !start.plusDays(request.days()-1L).equals(end)) throw new BusinessException("days 与 endDate 不一致");
+        if (end.isBefore(start) || end.isAfter(start.plusDays(13))) throw new BusinessException("生成范围为 1 至 14 天");
+        validDates(childId, start, end);
+        var types = request.mealTypes() == null ? EnumSet.of(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER)
+                : request.mealTypes();
+        if (types.isEmpty()) throw new BusinessException("请选择餐次");
         locks.lockChild(childId);
-        var candidates = candidates(childId);
-        if (candidates.isEmpty()) return noCandidates();
-        var child = children.selectById(childId);
-        int ageMonths = (int) ages.calculate(child.getBirthday(), request.startDate()).totalMonths();
-        var plan = base(childId, request.days() == 1 ? PlanType.DAILY : PlanType.WEEKLY,
-                request.startDate(), end, GenerationType.RULE_BASED, PlanStatus.GENERATED);
-        var recent = actualNutrition.week(childId);
-        var low = deficit.analyze(recent).entrySet().stream()
-                .filter(entry -> entry.getValue() == NutritionDeficitAnalyzer.State.LOW)
-                .map(Map.Entry::getKey).toList();
-        plan.setBasedOnStartDate(recent.from());
-        plan.setBasedOnEndDate(recent.to());
-        plan.setGenerationExplanation(low.isEmpty() ? "FOOD_DIVERSITY" : "RECENT_DEFICIT:" + String.join(",", low));
-        plans.insert(plan);
-        int cursor = 0;
-        for (var date = request.startDate(); !date.isAfter(end); date = date.plusDays(1)) {
-            var day = createDay(plan, date);
-            for (var mealType : List.of(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER)) {
-                var meal = createMeal(day, mealType);
-                var food = candidates.get(cursor++ % candidates.size());
-                addFood(meal, food, portions.recommend(food, ageMonths), PlanItemSource.AUTO_GENERATED, false);
-            }
-            recalculate(day, child, false);
-        }
-        audit.record("GENERATE_MEAL_PLAN", "MEAL_PLAN", plan.getId(), childId, plan.getGenerationExplanation());
-        return generated(plan);
+        var overlaps = plans.selectList(new LambdaQueryWrapper<ChildMealPlan>().eq(ChildMealPlan::getChildId,childId)
+                .ne(ChildMealPlan::getPlanStatus,PlanStatus.CANCELLED)
+                .le(ChildMealPlan::getStartDate,end).ge(ChildMealPlan::getEndDate,start));
+        if (overlaps.size()>1) throw new BusinessException("日期范围内存在多个计划，请缩小范围");
+        var plan = overlaps.isEmpty() ? null : overlaps.getFirst();
+        if(plan!=null) checkExtension(plan,start,end);
+        return compose(childId,start,end,types,plan,Boolean.TRUE.equals(request.overwriteExistingGeneratedMeals()),
+                Boolean.TRUE.equals(request.dryRun()),request);
     }
 
-    /** Re-optimizes only unlocked slots and deliberately preserves every locked row. */
-    @Transactional
-    public GenerationResult regenerate(long id) {
-        var plan = required(id);
-        permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
+    void checkExtension(ChildMealPlan plan, LocalDate start,LocalDate end){
+        LocalDate first=start.isBefore(plan.getStartDate())?start:plan.getStartDate();
+        LocalDate last=end.isAfter(plan.getEndDate())?end:plan.getEndDate();
+        if(last.isAfter(first.plusDays(13)))throw new BusinessException("扩展后计划超过 14 天");
+    }
+
+    void extend(ChildMealPlan plan, LocalDate start,LocalDate end){
+        checkExtension(plan,start,end);
+        LocalDate first=plan.getStartDate(),last=plan.getEndDate();
+        for(var d=start;d.isBefore(first);d=d.plusDays(1))createDay(plan,d);
+        for(var d=last.plusDays(1);!d.isAfter(end);d=d.plusDays(1))createDay(plan,d);
+        if(start.isBefore(first) || end.isAfter(last)){
+            if(start.isBefore(first))plan.setStartDate(start);
+            if(end.isAfter(last))plan.setEndDate(end);
+            plan.setPlanType(PlanType.WEEKLY);
+            plans.updateById(plan);
+        }
+    }
+
+    private void requireEditable(ChildMealPlanMeal meal) {
+        if (Boolean.TRUE.equals(meal.getLocked()) || "SCHOOL_MENU".equals(meal.getSourceType()))
+            throw new BusinessException("餐次受保护，请通过学校菜单导入更新校方菜单");
+    }
+
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public ChildMealPlanMeal lockMeal(long id, boolean value) {
+        var meal=lockMealForWrite(id);
+        var plan=required(days.selectById(meal.getMealPlanDayId()).getMealPlanId());
+        permissions.require(plan.getChildId(),ChildAction.MANAGE_MEAL_PLAN);
         locks.lockChild(plan.getChildId());
-        var candidates = candidates(plan.getChildId());
-        if (candidates.isEmpty()) return noCandidates();
-        var child = children.selectById(plan.getChildId());
-        int ageMonths = (int) ages.calculate(child.getBirthday(), plan.getStartDate()).totalMonths();
-        int cursor = 0;
-        for (var dayView : view(plan).days()) {
-            for (var mealView : dayView.meals()) {
-                for (var item : mealView.items()) {
-                    if (!Boolean.TRUE.equals(item.getLocked())) items.deleteById(item.getId());
-                }
-                boolean hasLocked = mealView.items().stream().anyMatch(item -> Boolean.TRUE.equals(item.getLocked()));
-                if (!hasLocked) {
-                    var food = candidates.get(cursor++ % candidates.size());
-                    addFood(mealView.meal(), food, portions.recommend(food, ageMonths),
-                            PlanItemSource.AUTO_GENERATED, false);
-                }
-            }
-            recalculate(dayView.day(), child);
-        }
-        plan.setPlanStatus(PlanStatus.GENERATED);
-        plan.setGenerationType(GenerationType.RULE_BASED);
-        plan.setGenerationExplanation("REOPTIMIZED_WITH_LOCKED_ITEMS");
-        bump(plan, "REGENERATE_MEAL_PLAN");
-        return generated(plan);
+        maintenance.setMealLock(id,value,SecurityUtils.currentUserIdOrNull());
+        bump(plan,"LOCK_MEAL");
+        return meal(id);
     }
 
-    @Transactional
+    private LocalDate weekOf(LocalDate day){return day.minusDays(day.getDayOfWeek().getValue()-1L);}
+
+    private record Slot(LocalDate date, MealType type) {}
+
+    private GenerationResult compose(long childId, LocalDate start, LocalDate end, Set<MealType> types,
+                                     ChildMealPlan plan, boolean overwrite, boolean preview, Generate options) {
+        var byDate = new HashMap<LocalDate,ChildMealPlanDay>();
+        var existing = new HashMap<Slot,MealView>();
+        var weeklyUsage=new HashMap<LocalDate,Map<Long,Integer>>();
+        var today = new HashMap<LocalDate,Set<Long>>();
+        if (plan!=null) for (var d : view(plan).days()) {
+            var date = d.day().getPlanDate();
+            byDate.put(date,d.day());
+            for (var m : d.meals()) {
+                existing.put(new Slot(date,m.meal().getMealType()),m);
+                for (var i : m.items()) if (i.getRecipeId()!=null) {
+                    weeklyUsage.computeIfAbsent(weekOf(date),k->new HashMap<>()).merge(i.getRecipeId(),1,Integer::sum);
+                    today.computeIfAbsent(date,k->new HashSet<>()).add(i.getRecipeId());
+                }
+            }
+        }
+        var settings=settingsService.get(childId);
+        var pool = composition.candidates(childId).stream()
+                .filter(r -> !settings.excludedRecipes().contains(r.getId()))
+                .filter(r -> settings.maxCookMinutes()==null || r.getCookMinutes()!=null && r.getCookMinutes()<=settings.maxCookMinutes()).toList();
+        var metadata=composition.metadata(pool);
+        var ranking=composition.ranking(childId,pool,settings);
+        var child=children.selectById(childId);
+        var supplements=new LinkedHashMap<Slot,FoodItem>();
+        var previews=new ArrayList<MealPreview>();
+        var servingSizes=new HashMap<Slot,BigDecimal>();
+        var age=(int)ages.calculate(child.getBirthday(),start).totalMonths();
+        var foodPool=Boolean.FALSE.equals(settings.allowFoodSupplements())?List.<FoodItem>of():candidates(childId,new ArrayList<>());
+
+        var choices = new LinkedHashMap<Slot,List<Recipe>>();
+        var missing = new ArrayList<String>();
+        var explanations = new ArrayList<String>();
+        var warnings = new LinkedHashSet<String>();
+        var templates = new EnumMap<MealType,Map<Integer,Set<RecipeType>>>(MealType.class);
+        var templateTypes=EnumSet.copyOf(types);templateTypes.add(MealType.LUNCH);
+        for(var type:templateTypes){
+            var template=composition.slots(type);
+            var custom=settings.templates().get(type);
+            if(custom!=null){template.clear();for(var roles:custom)template.put(template.size()+1,roles);}
+            templates.put(type,template);
+        }
+        for (var date=start; !date.isAfter(end); date=date.plusDays(1)) {
+            var dayUsage = today.computeIfAbsent(date,k->new HashSet<>());
+            var usage=weeklyUsage.computeIfAbsent(weekOf(date),k->new HashMap<>());
+            var targets=dri.resolve(child,date);
+            var knownIntake=new HashMap<Long,Double>();
+            var actualTypes=Boolean.TRUE.equals(options.considerActualIntake())?
+                    composition.actualIntake(childId,date,knownIntake):Set.<MealType>of();
+            for(var entry:existing.entrySet()) if(!Boolean.FALSE.equals(options.considerPlannedNutrition()) &&
+                    !actualTypes.contains(entry.getKey().type()) && entry.getKey().date().equals(date))
+                for(var item:entry.getValue().items()) if(item.getRecipeId()!=null && item.getPlannedServingAmount()!=null)
+                    ranking.accumulate(item.getRecipeId(),item.getPlannedServingAmount().doubleValue(),knownIntake);
+            var requestedTypes=new TreeSet<>(types);
+            if(date.getDayOfWeek().getValue()>=6 && settings.weekend()==PlanningSettingsService.Weekend.AUTO_GENERATE_LUNCH && types.contains(MealType.DINNER))
+                requestedTypes.add(MealType.LUNCH);
+            for (var type : requestedTypes) {
+                if(type==MealType.LUNCH && date.getDayOfWeek().getValue()>=6 && settings.weekend()!=PlanningSettingsService.Weekend.AUTO_GENERATE_LUNCH)continue;
+                var slot = new Slot(date,type);
+                var prior = existing.get(slot);
+                if (prior!=null && (!overwrite || prior.meal().getActualMealId()!=null || Boolean.TRUE.equals(prior.meal().getLocked()) ||
+                        !"AUTO_GENERATED".equals(prior.meal().getSourceType()) ||
+                        prior.items().stream().anyMatch(i -> Boolean.TRUE.equals(i.getLocked()) ||
+                                i.getItemSource()!=PlanItemSource.AUTO_GENERATED))) {
+                    warnings.add("EXISTING_MEAL_PRESERVED:"+date+":"+type);
+                    continue;
+                }
+                if(type==MealType.DINNER && existing.containsKey(new Slot(date,MealType.LUNCH)) &&
+                        existing.get(new Slot(date,MealType.LUNCH)).items().stream().anyMatch(i->i.getPlannedServingAmount()==null))
+                    warnings.add("LUNCH_PORTION_UNKNOWN:"+date);
+                if (type==MealType.DINNER && !existing.containsKey(new Slot(date,MealType.LUNCH))
+                        && !choices.containsKey(new Slot(date,MealType.LUNCH))) warnings.add("LUNCH_CONTEXT_MISSING:"+date);
+                var issues=new ArrayList<String>();
+                var picks = RecipeCompositionService.select(type,templates.get(type),pool,metadata,
+                        r->ranking.cost(r,Boolean.FALSE.equals(options.considerExistingMeals())?Set.of():dayUsage,usage,targets,knownIntake,options),issues);
+                var dairy=foodPool.stream().filter(f->f.getFoodCategory()==com.familygrowth.nutrition.enums.FoodCategory.MILK &&
+                        f.getDefaultBasisType()==NutritionBasisType.PER_100_ML).findFirst();
+                if(type==MealType.BREAKFAST && dairy.isPresent() && !picks.isEmpty() && issues.remove("RECIPE_POOL_INSUFFICIENT:BREAKFAST:[MAIN_DISH]"))
+                    supplements.put(slot,dairy.get());
+                if(picks.size()+ (supplements.containsKey(slot)?1:0)<2 && issues.isEmpty())
+                    foodPool.stream().filter(f->f.getFoodCategory()==com.familygrowth.nutrition.enums.FoodCategory.FRUIT)
+                            .findFirst().ifPresent(f->supplements.put(slot,f));
+                if(picks.size()+(supplements.containsKey(slot)?1:0)<2) issues.add("RECIPE_POOL_INSUFFICIENT:"+type+":COMPOSITION");
+                if(picks.size()+(supplements.containsKey(slot)?1:0)>settings.maxItems())issues.add("TEMPLATE_EXCEEDS_MAX_ITEMS:"+type);
+                missing.addAll(issues);
+                var servings=ranking.servings(picks,targets,type);
+                servingSizes.put(slot,servings);
+                var estimates=new HashMap<Long,Double>();
+                var dishes=new ArrayList<PlannedDish>();
+                for(var r:picks){
+                    ranking.accumulate(r.getId(),servings.doubleValue(),estimates);
+                    dishes.add(new PlannedDish(r.getId(),null,r.getNameCn(),servings,null,null));
+                }
+                var extra=supplements.get(slot);
+                if(extra!=null){
+                    var portion=portions.recommend(extra,age);
+                    dishes.add(new PlannedDish(null,extra.getId(),extra.getNameCn(),null,portion.grams(),portion.ml()));
+                    var sample=new ChildMealPlanItem();sample.setFoodId(extra.getId());sample.setPlannedGrams(portion.grams());sample.setPlannedMl(portion.ml());
+                    for(var nutrient:targets.keySet()){
+                        var n=foodNutrient(sample,nutrient);if(n!=null)estimates.merge(nutrient,n.doubleValue(),Double::sum);
+                    }
+                }
+                if(!actualTypes.contains(type) && !Boolean.FALSE.equals(options.considerPlannedNutrition()))
+                    estimates.forEach((k,v)->knownIntake.merge(k,v,Double::sum));
+                previews.add(new MealPreview(date,type,dishes,estimates));
+                if(picks.stream().anyMatch(r->usage.getOrDefault(r.getId(),0)>=settings.weeklyRepeat()))
+                    warnings.add("WEEKLY_REPEAT:"+date+":"+type);
+                choices.put(slot,picks);
+                for (var r : picks) { dayUsage.add(r.getId()); usage.merge(r.getId(),1,Integer::sum); }
+                var names=picks.stream().map(Recipe::getNameCn).collect(Collectors.toCollection(ArrayList::new));
+                if(supplements.containsKey(slot)) names.add(supplements.get(slot).getNameCn());
+                explanations.add(date+" "+type+" · "+templates.get(type).values()+": "+String.join("、",names));
+            }
+        }
+        Long id = plan==null ? null : plan.getId();
+        if (!missing.isEmpty() || preview || choices.isEmpty())
+            return new GenerationResult(missing.isEmpty(),id,missing.stream().distinct().toList(),List.copyOf(warnings),
+                    explanations,plan==null ? null : view(plan),previews);
+        if (plan==null) {
+            plan = base(childId,start.equals(end)?PlanType.DAILY:PlanType.WEEKLY,start,end,
+                    GenerationType.RULE_BASED,PlanStatus.GENERATED);
+            plans.insert(plan);
+        } else if(start.isBefore(plan.getStartDate()) || end.isAfter(plan.getEndDate())){
+            extend(plan,start,end);
+            for(var d:view(plan).days())byDate.put(d.day().getPlanDate(),d.day());
+        }
+        var changedDays = new LinkedHashSet<LocalDate>();
+        for (var entry : choices.entrySet()) {
+            var slot=entry.getKey();
+            var day=byDate.get(slot.date());
+            if (day==null) { day=createDay(plan,slot.date()); byDate.put(slot.date(),day); }
+            var prior=existing.get(slot);
+            var meal=prior==null ? createMeal(day,slot.type()) : prior.meal();
+            meal.setSourceType("AUTO_GENERATED");
+            meals.updateById(meal);
+            if (prior!=null) prior.items().forEach(i -> items.deleteById(i.getId()));
+            int index=0;
+            for (var r : entry.getValue()) {
+                var item=applyItem(new ChildMealPlanItem(),meal,plan,
+                        new PlanItem(null,r.getId(),servingSizes.get(slot),null,null,null),PlanItemSource.AUTO_GENERATED);
+                item.setSortOrder(index++);
+                items.insert(item);
+            }
+            if(supplements.containsKey(slot)){
+                var food=supplements.get(slot);
+                var supplement=addFood(meal,food,portions.recommend(food,age),PlanItemSource.AUTO_GENERATED,false);
+                supplement.setSortOrder(index);items.updateById(supplement);
+            }
+            changedDays.add(slot.date());
+        }
+        for (var date : changedDays) recalculate(byDate.get(date),child);
+        plan.setPlanStatus(PlanStatus.GENERATED);
+        plan.setGenerationExplanation(String.join("\n",explanations));
+        bump(plan,"GENERATE_MEAL_PLAN");
+        return new GenerationResult(true,plan.getId(),List.of(),List.copyOf(warnings),explanations,view(plan),previews);
+    }
+
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public GenerationResult regenerate(long id) {
+        var plan=required(id);
+        permissions.require(plan.getChildId(),ChildAction.MANAGE_MEAL_PLAN);
+        locks.lockChild(plan.getChildId());
+        return compose(plan.getChildId(),plan.getStartDate(),plan.getEndDate(),
+                EnumSet.of(MealType.BREAKFAST,MealType.LUNCH,MealType.DINNER),plan,true,false,new Generate(plan.getStartDate(),1));
+    }
+
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public View confirm(long id) {
-        var plan = required(id);
+        var plan = lockPlan(id);
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
         for (var item : allItems(plan)) {
             if (itemSafety(plan.getChildId(), item) != AllergenSafety.SAFE) {
@@ -188,9 +361,9 @@ public class MealPlanService {
         return view(plan);
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void delete(long id) {
-        var plan = required(id);
+        var plan = lockPlan(id);
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
         for (var dayView : view(plan).days()) {
             for (var mealView : dayView.meals()) {
@@ -204,12 +377,13 @@ public class MealPlanService {
         audit.record("DELETE_MEAL_PLAN", "MEAL_PLAN", id, plan.getChildId(), null);
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ChildMealPlanItem add(long mealId, PlanItem request) {
-        var meal = meal(mealId);
+        var meal = lockMealForWrite(mealId);
         var day = days.selectById(meal.getMealPlanDayId());
         var plan = required(day.getMealPlanId());
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
+        requireEditable(meal);
         var item = applyItem(new ChildMealPlanItem(), meal, plan, request, PlanItemSource.MANUAL);
         items.insert(item);
         recalculate(day, children.selectById(plan.getChildId()));
@@ -217,39 +391,43 @@ public class MealPlanService {
         return item;
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ChildMealPlanItem update(long id, PlanItem request) {
-        var item = item(id);
+        var item = lockItemForWrite(id);
         if (Boolean.TRUE.equals(item.getLocked())) throw new BusinessException("锁定的计划条目不能修改，请先解锁");
         var meal = meal(item.getMealPlanMealId());
         var day = days.selectById(meal.getMealPlanDayId());
         var plan = required(day.getMealPlanId());
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
+        requireEditable(meal);
         applyItem(item, meal, plan, request, PlanItemSource.REPLACED);
+        maintenance.clearPreviousItemReferences(id);
         items.updateById(item);
         recalculate(day, children.selectById(plan.getChildId()));
         changed(plan, "UPDATE_PLAN_ITEM");
         return item;
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void deleteItem(long id) {
-        var item = item(id);
+        var item = lockItemForWrite(id);
         if (Boolean.TRUE.equals(item.getLocked())) throw new BusinessException("锁定的计划条目不能删除，请先解锁");
         var meal = meal(item.getMealPlanMealId());
         var day = days.selectById(meal.getMealPlanDayId());
         var plan = required(day.getMealPlanId());
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
+        requireEditable(meal);
         items.deleteById(id);
         recalculate(day, children.selectById(plan.getChildId()));
         changed(plan, "DELETE_PLAN_ITEM");
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ChildMealPlanItem lock(long id, boolean value) {
-        var item = item(id);
+        var item = lockItemForWrite(id);
         var plan = planFor(item);
         permissions.require(plan.getChildId(), ChildAction.MANAGE_MEAL_PLAN);
+        requireEditable(meal(item.getMealPlanMealId()));
         item.setLocked(value);
         items.updateById(item);
         bump(plan, value ? "LOCK_PLAN_ITEM" : "UNLOCK_PLAN_ITEM");
@@ -267,9 +445,9 @@ public class MealPlanService {
                 .filter(food -> safety.safeForAutomatic(plan.getChildId(), food.getId())).toList();
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public com.familygrowth.nutrition.dto.NutritionViews.MealView recordAsEaten(long mealId) {
-        var meal = meal(mealId);
+        var meal = lockMealForWrite(mealId);
         var day = days.selectById(meal.getMealPlanDayId());
         var plan = required(day.getMealPlanId());
         permissions.require(plan.getChildId(), ChildAction.EXECUTE_MEAL_PLAN);
@@ -277,6 +455,8 @@ public class MealPlanService {
         var requests = new ArrayList<NutritionRequests.Item>();
         for (var item : items.selectList(new LambdaQueryWrapper<ChildMealPlanItem>()
                 .eq(ChildMealPlanItem::getMealPlanMealId, mealId))) {
+            if (itemSafety(plan.getChildId(),item)!=AllergenSafety.SAFE || item.getPlannedServingAmount()==null)
+                throw new BusinessException("请核实过敏风险和实际食用份量后单独记录");
             if (item.getFoodId() != null) requests.add(actualFood(item));
             else if (item.getRecipeId() != null) requests.addAll(actualRecipe(item));
         }
@@ -326,6 +506,7 @@ public class MealPlanService {
             if (recipe == null || !"ACTIVE".equals(recipe.getStatus())) {
                 throw new ResourceNotFoundException("菜谱", request.recipeId());
             }
+            if(recipe.getVisibility()==RecipeVisibility.PRIVATE && !Objects.equals(recipe.getOwnerUserId(),SecurityUtils.currentUserIdOrNull())) throw new BusinessException("菜谱不可用");
             if (safety.recipe(plan.getChildId(), recipe.getId()).safety() != AllergenSafety.SAFE) {
                 throw new BusinessException("该菜谱存在已知过敏冲突或过敏信息未知，不能加入计划");
             }
@@ -358,7 +539,7 @@ public class MealPlanService {
                 .toList();
     }
 
-    private List<FoodItem> candidates(long childId) {
+    private List<FoodItem> candidates(long childId, List<String> reasons) {
         var preferenceRows = preferences.selectList(new LambdaQueryWrapper<ChildFoodPreference>()
                 .eq(ChildFoodPreference::getChildId, childId));
         Set<Long> avoid = preferenceRows.stream().filter(row -> row.getFoodId() != null)
@@ -367,23 +548,33 @@ public class MealPlanService {
         Set<Long> favorite = preferenceRows.stream().filter(row -> row.getFoodId() != null)
                 .filter(row -> Set.of(PreferenceType.FAVORITE, PreferenceType.LIKE).contains(row.getPreferenceType()))
                 .map(ChildFoodPreference::getFoodId).collect(Collectors.toSet());
-        return catalog.search(null, null, null, 1, 100, false).records().stream()
-                .filter(food -> !avoid.contains(food.getId()))
-                .filter(food -> safety.safeForAutomatic(childId, food.getId()))
-                .sorted(Comparator.<FoodItem>comparingInt(food -> favorite.contains(food.getId()) ? 0 : 1)
-                        .thenComparing(FoodItem::getFoodCategory).thenComparing(FoodItem::getId))
-                .toList();
-    }
-
-    private GenerationResult noCandidates() {
-        return new GenerationResult(false, null,
-                List.of("没有同时满足过敏信息完整、回避设置和启用状态的食品候选"), List.of(), List.of(), null);
-    }
-
-    private GenerationResult generated(ChildMealPlan plan) {
-        return new GenerationResult(true, plan.getId(), List.of(),
-                List.of("计划仅使用过敏映射明确为安全的候选；请由家长确认份量和实际可用食材"),
-                List.of(plan.getGenerationExplanation()), view(plan));
+        var eligible = new ArrayList<FoodItem>();
+        int total = 0, avoided = 0, unknown = 0, risk = 0;
+        for (long page = 1; ; page++) {
+            var foods = catalog.search(childId,null, null, null, page, 100, false);
+            for (var food : foods.records()) {
+                total++;
+                if (avoid.contains(food.getId()) || preferenceRows.stream().anyMatch(p -> p.getFoodCategory()==food.getFoodCategory() && Set.of(PreferenceType.AVOID,PreferenceType.PARENT_RESTRICTED).contains(p.getPreferenceType()))) {
+                    avoided++;
+                    continue;
+                }
+                switch (safety.food(childId, food.getId()).safety()) {
+                    case SAFE -> eligible.add(food);
+                    case UNKNOWN -> unknown++;
+                    case CONFLICT, MAY_CONTAIN_RISK -> risk++;
+                }
+            }
+            if (page >= foods.pages()) break;
+        }
+        if (eligible.isEmpty()) {
+            if (total == 0) reasons.add("系统食品库中没有已启用的食品。请让管理员在营养管理中添加或启用食品，再生成计划。");
+            if (avoided > 0) reasons.add(avoided + " 项食品已设置为回避或家长限制。请补充其他可用食品。");
+            if (unknown > 0) reasons.add(unknown + " 项食品缺少与当前儿童相关的过敏原信息。请让管理员根据可靠的成分资料补全食品与过敏原的对应关系。");
+            if (risk > 0) reasons.add(risk + " 项食品含有或可能含有需要回避的过敏原。请添加符合现有回避要求的替代食品。");
+        }
+        eligible.sort(Comparator.<FoodItem>comparingInt(food -> favorite.contains(food.getId()) ? 0 : 1)
+                .thenComparing(FoodItem::getFoodCategory).thenComparing(FoodItem::getId));
+        return eligible;
     }
 
     private ChildMealPlan base(long childId, PlanType type, LocalDate start, LocalDate end,
@@ -401,7 +592,7 @@ public class MealPlanService {
         return plan;
     }
 
-    private ChildMealPlanDay createDay(ChildMealPlan plan, LocalDate date) {
+    ChildMealPlanDay createDay(ChildMealPlan plan, LocalDate date) {
         var day = new ChildMealPlanDay();
         day.setMealPlanId(plan.getId());
         day.setPlanDate(date);
@@ -410,7 +601,9 @@ public class MealPlanService {
         return day;
     }
 
-    private ChildMealPlanMeal createMeal(ChildMealPlanDay day, MealType type) {
+    void refreshNutrition(long child,ChildMealPlanDay day) { recalculate(day,children.selectById(child)); }
+
+    ChildMealPlanMeal createMeal(ChildMealPlanDay day, MealType type) {
         var meal = new ChildMealPlanMeal();
         meal.setMealPlanDayId(day.getId());
         meal.setMealType(type);
@@ -479,6 +672,7 @@ public class MealPlanService {
     }
 
     private BigDecimal foodNutrient(ChildMealPlanItem item, long nutrientId) {
+        if (item.getPlannedMl()==null && item.getPlannedGrams()==null) return null;
         var detail = catalog.food(item.getFoodId());
         boolean volume = item.getPlannedMl() != null;
         var unit = !volume ? InputUnit.G
@@ -493,11 +687,11 @@ public class MealPlanService {
     }
 
     private BigDecimal recipeNutrient(ChildMealPlanItem item, long nutrientId) {
-        if (item.getRecipeId() == null) return null;
+        if (item.getRecipeId() == null || item.getPlannedServingAmount()==null) return null;
         var row = recipeNutrition.selectOne(new LambdaQueryWrapper<RecipeNutritionValue>()
                 .eq(RecipeNutritionValue::getRecipeId, item.getRecipeId())
                 .eq(RecipeNutritionValue::getNutrientId, nutrientId));
-        return row == null ? null : row.getAmountPerServing()
+        return row == null || row.getAmountPerServing()==null ? null : row.getAmountPerServing()
                 .multiply(item.getPlannedServingAmount(), NutritionCalculator.MATH);
     }
 
@@ -531,6 +725,20 @@ public class MealPlanService {
                         .eq(ChildMealPlanNutrition::getMealPlanDayId, day.getId())))).toList());
     }
 
+    private ChildMealPlan lockPlan(long id) {
+        var plan=required(id);
+        locks.lockChild(plan.getChildId());
+        return required(id);
+    }
+    private ChildMealPlanMeal lockMealForWrite(long id) {
+        lockPlan(days.selectById(meal(id).getMealPlanDayId()).getMealPlanId());
+        return meal(id);
+    }
+    private ChildMealPlanItem lockItemForWrite(long id) {
+        lockMealForWrite(item(id).getMealPlanMealId());
+        return item(id);
+    }
+
     private ChildMealPlan required(long id) {
         var plan = plans.selectById(id);
         if (plan == null) throw new ResourceNotFoundException("膳食计划", id);
@@ -559,7 +767,7 @@ public class MealPlanService {
         bump(plan, action);
     }
 
-    private void bump(ChildMealPlan plan, String action) {
+    void bump(ChildMealPlan plan, String action) {
         plan.setVersion(plan.getVersion() + 1);
         plans.updateById(plan);
         audit.record(action, "MEAL_PLAN", plan.getId(), plan.getChildId(), "version=" + plan.getVersion());
@@ -567,8 +775,8 @@ public class MealPlanService {
 
     private void validDates(long childId, LocalDate start, LocalDate end) {
         if (start == null || end == null || end.isBefore(start) || end.isAfter(start.plusDays(13))
-                || start.isBefore(time.today(childId))) {
-            throw new BusinessException("计划日期须从儿童当地今天起且不超过14天");
+                || end.isBefore(time.today(childId))) {
+            throw new BusinessException("计划结束日期不能早于儿童当地今天，范围不得超过14天");
         }
     }
 }

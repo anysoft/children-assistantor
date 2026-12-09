@@ -14,6 +14,15 @@ class ChildAlertRoutingTest {
     final BotCredentials credentials = mock(BotCredentials.class);
     final FeishuNotificationSender sender = new FeishuNotificationSender(client, properties, routes, bots, credentials);
 
+    @Test void acceptsApplicationBotSelectionFromReleasedWebClient() {
+        var change = new tools.jackson.databind.ObjectMapper().readValue("""
+                {"mode":"APP_BOT","platform":"FEISHU","minimum":"INFO","chatId":"oc_test",
+                 "hasWebhook":false,"signed":false}
+                """, ChildAlertRoutes.Change.class);
+        org.junit.jupiter.api.Assertions.assertEquals("oc_test", change.chatId());
+        org.junit.jupiter.api.Assertions.assertFalse(Boolean.TRUE.equals(change.clearSecret()));
+    }
+
     @Test void ownerWebhookOverridesEnabledDeploymentAndHonorsMinimum() {
         var event = new AlertEvent();
         event.setChildId(12L);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { api } from "@/api/http"
 import { useChildrenStore } from '@/stores/children'
 import CreateFamilyFood from "@/components/CreateFamilyFood.vue"
 
@@ -11,7 +12,7 @@ import { nutritionApi, type Food, type FoodDetail } from '@/api/nutrition'
 import { planningApi, type Recipe, type RecipeDetail, type RecipeIngredient, type RecipeInput } from '@/api/planning'
 
 const recipeTypes: Record<string, string> = {
-  MAIN_DISH: '主菜', SIDE_DISH: '配菜', SOUP: '汤',
+  COMBINED_MEAL:'组合餐',VEGETABLE:'蔬菜',FRUIT:'水果',DAIRY:'奶类',BEVERAGE:'饮品',MAIN_DISH: '主菜', SIDE_DISH: '配菜', SOUP: '汤',
   SNACK: '加餐', DESSERT: '甜点', DRINK: '饮品', STAPLE: '主食', OTHER: '其他',
 }
 const difficulties: Record<string, string> = { EASY: '简单', MEDIUM: '中等', HARD: '进阶' }
@@ -33,9 +34,17 @@ const safety = ref<Record<string, string>>({})
 const loading = ref(false)
 const error = ref('')
 const query = ref('')
+type CatalogEntry={recipe:Recipe;classification:{roles:string[];meals:string[]};primaryFoods:string[];allergen:{safety:string}}
+const catalog=ref<Record<string,CatalogEntry>>({})
+const ingredientFilter=ref('')
+const statusFilter=ref('ACTIVE')
+const roleFilter=ref<string>()
+const safetyFilter=ref<string>()
+const cookLimit=ref<number>()
+const ingredientRoles: Record<string,string>={PRIMARY:'主要食材',SECONDARY:'次要食材',SEASONING:'调味料',COOKING_OIL:'食用油',GARNISH:'点缀',OTHER:'其他',UNKNOWN:'未知'}
 const visibleRecipes = computed(() => {
   const term = query.value.trim().toLowerCase()
-  return recipes.value.filter(recipe => (!meal.value || recipe[meal.value]) && (!place.value || recipe[place.value]) && recipe.nameCn.toLowerCase().includes(term))
+  return recipes.value.filter(recipe => (statusFilter.value==='ALL' || recipe.status===statusFilter.value) && (!ingredientFilter.value || catalog.value[recipe.id]?.primaryFoods.some(n=>n.includes(ingredientFilter.value))) && (!roleFilter.value || (catalog.value[recipe.id]?.classification.roles.length?catalog.value[recipe.id].classification.roles.includes(roleFilter.value):recipe.recipeType===roleFilter.value)) && (!safetyFilter.value || safety.value[recipe.id]===safetyFilter.value) && (!cookLimit.value || recipe.cookMinutes!=null && recipe.cookMinutes<=cookLimit.value) && (!meal.value || recipe[meal.value]) && (!place.value || recipe[place.value]) && recipe.nameCn.toLowerCase().includes(term))
 })
 const detail = ref<RecipeDetail>()
 const detailOpen = ref(false)
@@ -62,18 +71,11 @@ async function load() {
   recipes.value = []
   safety.value = {}
   try {
-    const result = await planningApi.recipes(child)
-    if (request !== listRequest) return
-    recipes.value = result
-    for (const recipe of result) {
-      void planningApi.recipeSafety(child, recipe.id)
-        .then(response => {
-          if (request === listRequest) safety.value[recipe.id] = response.safety
-        })
-        .catch(() => {
-          if (request === listRequest) safety.value[recipe.id] = 'UNKNOWN'
-        })
-    }
+    const result=await api<CatalogEntry[]>({url:`/api/v1/children/${child}/recipes/catalog`})
+    if(request!==listRequest)return
+    recipes.value=result.map(entry=>entry.recipe)
+    catalog.value=Object.fromEntries(result.map(entry=>[entry.recipe.id,entry]))
+    safety.value=Object.fromEntries(result.map(entry=>[entry.recipe.id,entry.allergen.safety]))
   } catch (cause) {
     if (request === listRequest) error.value = message(cause, '菜谱加载失败')
   } finally {
@@ -142,7 +144,7 @@ function startEdit() {
     ...recipe,
     ingredients: [...ingredients].sort((a, b) => a.sortOrder - b.sortOrder).map(item => ({
       foodId: item.foodId, amount: item.amount, unit: item.unit, servingId: item.servingId,
-      optional: item.isOptional, remark: item.remark, sortOrder: item.sortOrder,
+      ingredientRole:item.ingredientRole, optional: item.isOptional, remark: item.remark, sortOrder: item.sortOrder,
     })),
   }
   detailOpen.value = false
@@ -224,10 +226,16 @@ watch(childId, () => {
       <el-select v-model="meal" clearable placeholder="全部餐次" aria-label="适用餐次" style="width:160px">
         <el-option label="早餐" value="breakfast"/><el-option label="午餐/晚餐" value="mainMeal"/>
       </el-select>
+      <el-input v-model="ingredientFilter" clearable placeholder="主要食材" style="width:150px"/>
+      <el-select v-model="statusFilter" style="width:130px"><el-option label="全部状态" value="ALL"/><el-option label="启用" value="ACTIVE"/><el-option label="停用" value="INACTIVE"/></el-select>
+      <el-select v-model="roleFilter" clearable placeholder="菜品角色" style="width:140px"><el-option v-for="(label,k) in recipeTypes" :key="k" :label="label" :value="k"/></el-select>
+      <el-select v-model="safetyFilter" clearable placeholder="过敏风险" style="width:150px"><el-option v-for="(label,k) in safetyLabels" :key="k" :label="label" :value="k"/></el-select>
+      <el-input-number v-model="cookLimit" :min="1" placeholder="烹饪分钟上限"/>
       <el-select v-model="place" clearable placeholder="全部场景" aria-label="适用场景" style="width:160px">
         <el-option label="学校" value="school"/><el-option label="家里" value="home"/>
       </el-select>
     </div>
+    <p v-if="recipes.length">早餐 {{recipes.filter(r=>r.breakfast).length}} · 主菜 {{recipes.filter(r=>r.recipeType==='MAIN_DISH').length}} · 配菜 {{recipes.filter(r=>r.recipeType==='SIDE_DISH').length}} · 汤 {{recipes.filter(r=>r.recipeType==='SOUP').length}}</p>
     <el-input v-if="recipes.length" v-model="query" class="search" aria-label="搜索菜谱" placeholder="按名称搜索菜谱" clearable />
     <el-alert v-if="error" :title="error" type="error" :closable="false">
       <el-button link @click="load">{{ uiText('重试', 'Retry') }}</el-button>
@@ -292,7 +300,7 @@ watch(childId, () => {
         </div>
         <el-form-item label="简介"><el-input v-model="form.description" type="textarea" maxlength="5000" /></el-form-item>
         <el-form-item :label="uiText('制作步骤', 'Instructions')" required><el-input v-model="form.instructions" type="textarea" :rows="4" maxlength="10000" /></el-form-item>
-        <h3>{{ uiText('原料', 'Ingredients') }}</h3>
+        <h3>{{ uiText('原料', 'Ingredients') }}</h3><el-checkbox v-model="form.ingredientsComplete">{{uiText('已核实全部原料（含调味料）','All ingredients, including seasonings, have been checked')}}</el-checkbox><el-select v-model="form.status" placeholder="启用状态"><el-option value="ACTIVE" label="启用"/><el-option value="INACTIVE" label="停用"/></el-select>
         <fieldset v-for="(item, index) in form.ingredients" :key="index" class="ingredient">
           <legend>原料 {{ index + 1 }}</legend>
           <el-form-item :label="uiText('食品', 'Foods')" required>
@@ -310,6 +318,7 @@ watch(childId, () => {
             </el-form-item>
           </div>
           <el-form-item :label="uiText('备注', 'Notes')"><el-input v-model="item.remark" maxlength="1000" /></el-form-item>
+          <el-form-item label="原料角色"><el-select v-model="item.ingredientRole" placeholder="未知"><el-option v-for="(label,k) in ingredientRoles" :key="k" :value="k" :label="label"/></el-select></el-form-item>
           <el-checkbox v-model="item.optional">可选原料</el-checkbox>
           <el-button type="danger" link :disabled="form.ingredients.length < 2" @click="form.ingredients.splice(index, 1)">移除原料</el-button>
         </fieldset>
